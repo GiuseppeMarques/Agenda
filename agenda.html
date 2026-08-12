@@ -725,18 +725,18 @@ function renderDay(){
   const abcTop=uiTasks.slice(0,3);
   const abcStrip=`<div style="margin:14px 16px 0;background:#fff;border:1px solid #E2E8F0;border-radius:16px;padding:10px 12px">
     <div style="font-size:10px;font-weight:800;color:#94A3B8;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Ordem de execução ${uiCount>=3?`· ${uiCount} U+I`:""}</div>
-    <div style="display:flex;gap:6px">
+    <div style="display:flex;flex-direction:column;gap:6px">
       ${LETTERS.slice(0,3).map((letter,i)=>{
         const t=abcTop[i];
         if(t){
-          return`<div onclick="editTask(${t.id})" style="flex:1;min-width:0;display:flex;align-items:center;gap:6px;padding:7px 8px;border-radius:10px;background:${t.done?"#F8FAFC":"#FEF2F2"};cursor:pointer">
-            <span style="width:18px;height:18px;border-radius:6px;background:${t.done?"#94A3B8":"#EF4444"};color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0">${letter}</span>
-            <span style="font-size:11.5px;font-weight:600;color:${t.done?"#94A3B8":"#1E293B"};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${t.done?"text-decoration:line-through":""}">${esc(t.title)}</span>
+          return`<div onclick="editTask(${t.id})" style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:${t.done?"#F8FAFC":"#FEF2F2"};cursor:pointer">
+            <span style="width:20px;height:20px;border-radius:6px;background:${t.done?"#94A3B8":"#EF4444"};color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0">${letter}</span>
+            <span style="font-size:12.5px;font-weight:600;color:${t.done?"#94A3B8":"#1E293B"};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${t.done?"text-decoration:line-through":""}">${esc(t.title)}</span>
           </div>`;
         }
-        return`<div onclick="openTaskModalUI('${ds}')" style="flex:1;display:flex;align-items:center;gap:6px;padding:7px 8px;border-radius:10px;border:1.5px dashed #E2E8F0;cursor:pointer">
-            <span style="width:18px;height:18px;border-radius:6px;background:#E2E8F0;color:#94A3B8;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0">${letter}</span>
-            <span style="font-size:11px;color:#CBD5E1">vazio</span>
+        return`<div onclick="openTaskModalUI('${ds}')" style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;border:1.5px dashed #E2E8F0;cursor:pointer">
+            <span style="width:20px;height:20px;border-radius:6px;background:#E2E8F0;color:#94A3B8;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0">${letter}</span>
+            <span style="font-size:11.5px;color:#CBD5E1">vazio</span>
           </div>`;
       }).join("")}
     </div>
