@@ -37,8 +37,15 @@
 })();
 </script>
 <script>
+// Sem service worker próprio — o controle-financeiro.html (confirmado instalando
+// corretamente) não usa nenhum, e o app já funciona 100% offline via localStorage,
+// sem depender de cache de rede. Se um SW de uma tentativa anterior ainda estiver
+// grudado nesta origem, desregistra ele sozinho (evita depender do usuário limpar
+// dados do site manualmente).
 if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('./sw-agenda.js',{scope:'./'}).catch(function(){});
+  navigator.serviceWorker.getRegistrations().then(function(regs){
+    regs.forEach(function(r){ r.unregister(); });
+  }).catch(function(){});
 }
 </script>
 <style>
@@ -417,6 +424,10 @@ textarea{resize:none;}
       <div class="field"><label>📅 Pretendo fazer</label><div class="row2"><input id="t-planned-date" type="date"/><input id="t-planned-time" type="time" class="time"/></div></div>
       <div class="field"><label>⏰ Prazo limite</label><div class="row2"><input id="t-deadline" type="date"/><input id="t-deadline-time" type="time" class="time"/></div></div>
       <div class="field"><label>🔁 Repetir</label><div class="recur-grid" id="recur-grid"></div></div>
+      <div class="field" id="recur-count-field" style="display:none">
+        <label>Repetir quantas vezes?</label>
+        <input id="t-recur-count" type="number" min="1" max="52" value="12" style="width:100%;border:1.5px solid #E2E8F0;border-radius:12px;padding:9px 12px;font-size:13px;outline:none"/>
+      </div>
       <div class="field"><label>👤 Delegar para</label><input id="t-delegate" type="text" placeholder="Nome da pessoa (opcional)…"/></div>
       <div class="field"><label>👥 Pessoa relacionada <span style="font-weight:400;color:#94A3B8;font-size:10.5px">(quem procurar/consultar — não quem executa)</span></label>
         <div id="t-people-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px"></div>
@@ -431,6 +442,7 @@ textarea{resize:none;}
       </div>
       <div class="field"><label>Observações</label><textarea id="t-notes" rows="2" placeholder="Detalhes adicionais…"></textarea></div>
       <button class="save-btn" onclick="saveTask()">Salvar tarefa</button>
+      <button id="delete-task-btn" onclick="deleteTaskFromModal()" style="display:none;width:100%;padding:11px;border-radius:14px;border:1.5px solid #FECACA;color:#EF4444;font-size:13px;font-weight:700;background:transparent;margin-top:8px">🗑️ Excluir tarefa</button>
     </div>
   </div>
 </div>
@@ -1281,6 +1293,7 @@ function buildRecurGrid(sel){
 function selRecur(id){
   _selRecur=id;
   document.getElementById("recur-grid").innerHTML=buildRecurGrid(id);
+  document.getElementById("recur-count-field").style.display=id?"block":"none";
 }
 
 function openTaskModal(task=null){
@@ -1295,10 +1308,14 @@ function openTaskModal(task=null){
   document.getElementById("t-notes").value=task?task.notes||"":"";
   document.getElementById("t-done-date").value=task?task.doneDate||"":"";
   document.getElementById("t-delegate").value=task?task.delegate||"":"";
-  document.getElementById("recur-grid").innerHTML=buildRecurGrid(task?task.recurrence||"":"");
+  const recurVal=task?task.recurrence||"":"";
+  document.getElementById("recur-grid").innerHTML=buildRecurGrid(recurVal);
+  document.getElementById("recur-count-field").style.display=recurVal?"block":"none";
+  document.getElementById("t-recur-count").value=task&&task.recurrenceCount?task.recurrenceCount:12;
   document.getElementById("prio-grid").innerHTML=buildPrioGrid(_selPrio);
   renderPeopleChips();
   document.getElementById("done-field").style.display=task?"block":"none";
+  document.getElementById("delete-task-btn").style.display=task?"block":"none";
   const db=document.getElementById("done-btn");const dd=document.getElementById("t-done-date");
   db.className="done-btn"+(S.formDone?" done":"");
   db.textContent=S.formDone?"✓ Concluída":"Marcar como concluída";
@@ -1357,6 +1374,8 @@ function toggleDone(){
 function saveTask(){
   const title=document.getElementById("t-title").value.trim();
   if(!title)return;
+  const recurCountRaw=parseInt(document.getElementById("t-recur-count").value,10);
+  const recurrenceCount=_selRecur?Math.min(52,Math.max(1,recurCountRaw||12)):0;
   const task={
     id:S.editingTask?S.editingTask.id:Date.now(),title,priority:_selPrio,
     plannedDate:document.getElementById("t-planned-date").value,
@@ -1367,16 +1386,22 @@ function saveTask(){
     doneDate:document.getElementById("t-done-date").value,
     notes:document.getElementById("t-notes").value.trim(),
     delegate:document.getElementById("t-delegate").value.trim(),
-    recurrence:_selRecur,
+    recurrence:_selRecur,recurrenceCount,
     personIds:[..._selPeople],
   };
   if(S.editingTask){
     S.tasks=S.tasks.map(t=>t.id===task.id?task:t);
   } else {
     S.tasks=[...S.tasks,task];
-    if(task.recurrence)generateRecurrences(task);
+    if(task.recurrence)generateRecurrences(task,recurrenceCount);
   }
   persist();closeTaskModal();render();
+}
+function deleteTaskFromModal(){
+  if(!S.editingTask)return;
+  const id=S.editingTask.id;
+  closeTaskModal();
+  deleteTask(id);
 }
 
 // ─── RECURRENCE ───────────────────────────────────────────────────────────────
@@ -1406,8 +1431,8 @@ function addInterval(dateStr,recurrence,n){
   return dStr(dt);
 }
 // Generates future occurrences of a recurring task (next 12 occurrences)
-function generateRecurrences(baseTask){
-  const COUNT=12;
+function generateRecurrences(baseTask,count){
+  const COUNT=Math.min(52,Math.max(1,count||12));
   const newTasks=[];
   for(let n=1;n<=COUNT;n++){
     const plannedDate=addInterval(baseTask.plannedDate,baseTask.recurrence,n);
