@@ -276,7 +276,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.1.0</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.2.1</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
@@ -347,14 +347,17 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.1.0</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.2.1</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">🗂️ Projetos</div>
       <div id="bridge-status" style="font-size:12px;color:#64748B;line-height:1.6;margin-bottom:10px"></div>
-      <button class="save-btn" onclick="syncBridgeNow()" style="margin:0">🔄 Sincronizar com Projetos agora</button>
+      <button class="save-btn" onclick="document.getElementById('import-projetos').click()" style="margin:0 0 8px">📥 Trazer etapas do Projetos (arquivo)</button>
+      <input id="import-projetos" type="file" accept="application/json,.json" style="display:none" onchange="importProjetosFile(this)"/>
+      <button class="save-btn" onclick="exportConclusoes()" style="margin:0 0 8px;background:#fff;color:#1E293B;border:1.5px solid #E2E8F0">📤 Enviar conclusões ao Projetos</button>
+      <button class="save-btn" onclick="syncBridgeNow()" style="margin:0;background:#fff;color:#1E293B;border:1.5px solid #E2E8F0">🔄 Sincronizar (mesmo aparelho)</button>
     </div>
     <button class="save-btn" onclick="exportBackupFull()" style="margin-bottom:10px">⬇️ Exportar backup</button>
     <button class="save-btn" style="background:#fff;color:#1E293B;border:1.5px solid #E2E8F0" onclick="document.getElementById('import-file-full').click()">⬆️ Importar backup</button>
@@ -554,9 +557,9 @@ function persist(){ss("agd_t4",S.tasks);ss("agd_loans",S.loans);ss("agd_j4",S.jo
 // PROJECTS_COMPLETIONS_KEY para o projetos atualizar status/progresso sozinho.
 const PROJECTS_BRIDGE_KEY="gp_agenda_bridge_v1";
 const PROJECTS_COMPLETIONS_KEY="gp_agenda_completions_v1";
-function syncProjectsBridge(){
-  let items;
-  try{items=JSON.parse(localStorage.getItem(PROJECTS_BRIDGE_KEY)||"[]");}catch{items=null;}
+function syncProjectsBridge(fromItems){
+  let items=fromItems;
+  if(!items){try{items=JSON.parse(localStorage.getItem(PROJECTS_BRIDGE_KEY)||"[]");}catch{items=null;}}
   if(!Array.isArray(items))return 0;
   let changed=false,novos=0;
   items.forEach(it=>{
@@ -592,13 +595,38 @@ function renderBridgeStatus(msg){
   const el=document.getElementById("bridge-status");if(!el)return;
   const b=bridgeInfo();
   el.innerHTML=(msg?`<b style="color:#2B6CB0">${msg}</b><br>`:"")+
-    `Etapas publicadas pelo Projetos (com data planejada ou prazo): <b>${b.publicadas}</b><br>Já trazidas para a Agenda: <b>${b.importadas}</b><br>`+
-    `<span style="color:#94A3B8">Só aparece aqui o que o Projetos publicou neste mesmo aparelho e navegador. Etapas sem data não migram.</span>`;
+    `Etapas publicadas pelo Projetos neste aparelho: <b>${b.publicadas}</b><br>Já trazidas para a Agenda: <b>${b.importadas}</b><br>`+
+    `<span style="color:#94A3B8">Celular: use &quot;Trazer etapas do Projetos&quot; com o arquivo projetos-para-agenda.json. Etapas sem data não migram.</span>`;
 }
 function syncBridgeNow(){
   const n=syncProjectsBridge();
   renderBridgeStatus(n>0?`${n} etapa${n>1?"s":""} nova${n>1?"s":""} na Caixa de Entrada`:"Nada novo para trazer");
   render();
+}
+function importProjetosFile(input){
+  const file=input.files&&input.files[0];if(!file)return;
+  const r=new FileReader();
+  r.onload=e=>{
+    try{
+      const d=JSON.parse(e.target.result);
+      if(!d||d.tipo!=="projetos-para-agenda"||!Array.isArray(d.itens))throw new Error("x");
+      const n=syncProjectsBridge(d.itens);
+      renderBridgeStatus(n>0?`${n} etapa${n>1?"s":""} nova${n>1?"s":""} na Caixa de Entrada`:"Nada novo: todas as etapas do arquivo já estavam na Agenda");
+      render();
+    }catch{renderBridgeStatus("Arquivo errado. Use o projetos-para-agenda.json gerado pelo Projetos.");}
+    input.value="";
+  };
+  r.readAsText(file);
+}
+function exportConclusoes(){
+  const ids=S.tasks.filter(t=>t.projectRef&&t.done).map(t=>t.projectRef.id);
+  if(!ids.length){renderBridgeStatus("Nenhuma etapa do Projetos concluída ainda.");return;}
+  const blob=new Blob([JSON.stringify({tipo:"agenda-para-projetos",geradoEm:new Date().toISOString(),conclusoes:ids},null,2)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);a.download="agenda-para-projetos.json";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+  renderBridgeStatus(`${ids.length} conclusão(ões) no arquivo agenda-para-projetos.json`);
 }
 function pushProjectCompletion(projectId){
   let comp;
@@ -777,7 +805,8 @@ function renderMatriz(){
       <span style="font-size:14px;font-weight:800;color:#7C3AED">${inbox.length}</span>
     </div>
     <div style="padding:8px 10px">
-      ${inbox.length?inbox.map(t=>inboxRowHtml(t)).join(""):`<div style="padding:10px;text-align:center;font-size:11px;color:#CBD5E1">Vazia — toque em 📥 para anotar uma missão</div>`}
+      ${inbox.length?inbox.map(t=>inboxRowHtml(t)).join(""):`<div style="padding:10px;text-align:center;font-size:11px;color:#CBD5E1">Vazia</div>`}
+      <button onclick="openMissaoModal()" style="width:100%;padding:8px;border-radius:12px;border:1.5px dashed #C4B5FD;color:#7C3AED;font-size:12px;font-weight:700;background:transparent;margin-top:4px">+ Adicionar missão (sem classificar)</button>
     </div>
   </div>`;
   return`<div style="padding:14px 16px 4px">
