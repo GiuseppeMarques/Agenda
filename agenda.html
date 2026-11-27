@@ -276,6 +276,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.1.0</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
@@ -346,9 +347,14 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.0.0</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.1.0</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
+    </div>
+    <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
+      <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">🗂️ Projetos</div>
+      <div id="bridge-status" style="font-size:12px;color:#64748B;line-height:1.6;margin-bottom:10px"></div>
+      <button class="save-btn" onclick="syncBridgeNow()" style="margin:0">🔄 Sincronizar com Projetos agora</button>
     </div>
     <button class="save-btn" onclick="exportBackupFull()" style="margin-bottom:10px">⬇️ Exportar backup</button>
     <button class="save-btn" style="background:#fff;color:#1E293B;border:1.5px solid #E2E8F0" onclick="document.getElementById('import-file-full').click()">⬆️ Importar backup</button>
@@ -551,8 +557,8 @@ const PROJECTS_COMPLETIONS_KEY="gp_agenda_completions_v1";
 function syncProjectsBridge(){
   let items;
   try{items=JSON.parse(localStorage.getItem(PROJECTS_BRIDGE_KEY)||"[]");}catch{items=null;}
-  if(!Array.isArray(items))return;
-  let changed=false;
+  if(!Array.isArray(items))return 0;
+  let changed=false,novos=0;
   items.forEach(it=>{
     if(!it||!it.id)return;
     if(S.bridgeImported.includes(it.id))return;
@@ -570,9 +576,29 @@ function syncProjectsBridge(){
     };
     S.tasks=[...S.tasks,task];
     S.bridgeImported=[...S.bridgeImported,it.id];
-    changed=true;
+    changed=true;novos++;
   });
   if(changed)persist();
+  return novos;
+}
+function bridgeInfo(){
+  let items=[];
+  try{items=JSON.parse(localStorage.getItem(PROJECTS_BRIDGE_KEY)||"[]");}catch{}
+  if(!Array.isArray(items))items=[];
+  const importadas=S.tasks.filter(t=>t.projectRef).length;
+  return{publicadas:items.length,importadas};
+}
+function renderBridgeStatus(msg){
+  const el=document.getElementById("bridge-status");if(!el)return;
+  const b=bridgeInfo();
+  el.innerHTML=(msg?`<b style="color:#2B6CB0">${msg}</b><br>`:"")+
+    `Etapas publicadas pelo Projetos (com data planejada ou prazo): <b>${b.publicadas}</b><br>Já trazidas para a Agenda: <b>${b.importadas}</b><br>`+
+    `<span style="color:#94A3B8">Só aparece aqui o que o Projetos publicou neste mesmo aparelho e navegador. Etapas sem data não migram.</span>`;
+}
+function syncBridgeNow(){
+  const n=syncProjectsBridge();
+  renderBridgeStatus(n>0?`${n} etapa${n>1?"s":""} nova${n>1?"s":""} na Caixa de Entrada`:"Nada novo para trazer");
+  render();
 }
 function pushProjectCompletion(projectId){
   let comp;
@@ -1187,7 +1213,7 @@ function setView(v){
   updateTabs();
   updateNavTitle();
   if(v==='loans'){renderLoans();return;}
-  if(v==='backup')return;
+  if(v==='backup'){renderBridgeStatus();return;}
   if(v==='review'){renderReview();return;}
   render();
 }
@@ -1843,6 +1869,9 @@ function scheduleReview(){
 }
 
 // ─── INIT ─────────────────────────────────────────────────────────────────────
+document.addEventListener("visibilitychange",()=>{
+  if(!document.hidden){try{if(syncProjectsBridge()>0)render();}catch{}}
+});
 try{
   loadState();
   syncProjectsBridge();
