@@ -282,6 +282,7 @@ textarea{resize:none;}
       <button class="tab" data-view="month" onclick="setView('month')">Mês</button>
       <button class="tab" data-view="annual" onclick="setView('annual')">Ano</button>
       <button class="tab" data-view="matriz" onclick="setView('matriz')">Matriz<span id="matriz-badge"></span></button>
+      <button class="tab" data-view="review" onclick="setView('review')">🔍</button>
       <button class="tab" data-view="network" onclick="setView('network')">👥</button>
       <button class="tab" data-view="loans" onclick="setView('loans')">📦</button>
       <button class="tab" data-view="backup" onclick="setView('backup')">💾</button>
@@ -345,6 +346,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.0.0</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -353,6 +355,9 @@ textarea{resize:none;}
     <input id="import-file-full" type="file" accept="application/json" style="display:none" onchange="importBackupFull(this)"/>
     <div style="font-size:11px;color:#94A3B8;margin-top:14px;line-height:1.6">Recomendado: exporte o backup regularmente e salve no Drive ou WhatsApp para si mesmo, especialmente antes de trocar de celular.</div>
   </div>
+
+  <!-- REVIEW VIEW (GTD: Refletir) -->
+  <div id="view-review" style="display:none;padding:14px 16px 100px"></div>
 
   <button class="fab fab-mini" id="fab-mini" onclick="openMissaoModal()" title="Missão rápida">📥</button>
   <button class="fab" id="fab" onclick="fabAction()">+</button>
@@ -497,6 +502,7 @@ let S={
   weekOffset:0,tasks:[],journal:{},princDay:{},showDone:false,
   editingTask:null,formDone:false,notifOk:false,matrizScope:"day",
   people:[],networkDetailId:null,netSearch:"",netSector:"",
+  lastReview:null,bridgeImported:[],
 };
 
 let _memStore={};
@@ -524,12 +530,57 @@ function loadState(){
   S.princDay=ls("agd_p4",{});
   S.loans=ls("agd_loans",[]);
   S.people=ls("agd_people",[]);
+  S.lastReview=ls("agd_lastreview",null);
+  S.bridgeImported=ls("agd_bridge_imported",[]);
   S.notifOk=safeNotifOk();
   try{
     localStorage.setItem("__test__","1");localStorage.removeItem("__test__");
   }catch{_usingMemFallback=true;}
 }
-function persist(){ss("agd_t4",S.tasks);ss("agd_loans",S.loans);ss("agd_j4",S.journal);ss("agd_p4",S.princDay);ss("agd_people",S.people);}
+function persist(){ss("agd_t4",S.tasks);ss("agd_loans",S.loans);ss("agd_j4",S.journal);ss("agd_p4",S.princDay);ss("agd_people",S.people);ss("agd_lastreview",S.lastReview);ss("agd_bridge_imported",S.bridgeImported);}
+
+// ─── PONTE COM O APLICATIVO DE PROJETOS (gerenciador-projetos) ─────────────────
+// Mesma origem (GitHub Pages do mesmo usuário) → mesmo localStorage no mesmo
+// aparelho/navegador. O projetos escreve a lista de subprojetos-folha com data
+// planejada/prazo em PROJECTS_BRIDGE_KEY; aqui importamos cada um só uma vez
+// (vira uma tarefa normal, sem prioridade definida — vai pra Caixa de Entrada,
+// classificada como qualquer missão). Ao concluir aqui, avisamos de volta pela
+// PROJECTS_COMPLETIONS_KEY para o projetos atualizar status/progresso sozinho.
+const PROJECTS_BRIDGE_KEY="gp_agenda_bridge_v1";
+const PROJECTS_COMPLETIONS_KEY="gp_agenda_completions_v1";
+function syncProjectsBridge(){
+  let items;
+  try{items=JSON.parse(localStorage.getItem(PROJECTS_BRIDGE_KEY)||"[]");}catch{items=null;}
+  if(!Array.isArray(items))return;
+  let changed=false;
+  items.forEach(it=>{
+    if(!it||!it.id)return;
+    if(S.bridgeImported.includes(it.id))return;
+    if(S.tasks.some(t=>t.projectRef&&t.projectRef.id===it.id))return;
+    const task={
+      id:Date.now()+Math.floor(Math.random()*1000),
+      title:it.titulo||"(projeto sem título)",
+      priority:"inbox",
+      plannedDate:it.dataPlanejada||"",plannedTime:"",
+      deadline:it.prazo||"",deadlineTime:"",
+      month:selMK(),done:false,doneDate:"",
+      notes:it.path?`Projeto: ${it.path}`:"",
+      delegate:"",recurrence:"",recurrenceCount:0,personIds:[],
+      projectRef:{id:it.id,titulo:it.titulo||"",path:it.path||""}
+    };
+    S.tasks=[...S.tasks,task];
+    S.bridgeImported=[...S.bridgeImported,it.id];
+    changed=true;
+  });
+  if(changed)persist();
+}
+function pushProjectCompletion(projectId){
+  let comp;
+  try{comp=JSON.parse(localStorage.getItem(PROJECTS_COMPLETIONS_KEY)||"{}");}catch{comp=null;}
+  if(!comp||typeof comp!=="object")comp={};
+  comp[projectId]=true;
+  try{localStorage.setItem(PROJECTS_COMPLETIONS_KEY,JSON.stringify(comp));}catch{}
+}
 
 // ─── BACKUP (export/import JSON) ───────────────────────────────────────────────
 function exportBackup(){
@@ -709,6 +760,49 @@ function renderMatriz(){
     ${quads}
   </div>`;
 }
+// ─── REVISÃO (GTD: "Refletir") ──────────────────────────────────────────────
+function taskAgeDays(t){
+  const created=new Date(t.id);
+  if(isNaN(created))return 0;
+  return Math.max(0,Math.round((Date.now()-created.getTime())/86400000));
+}
+function reviewSectionHtml(title,count,colorHex,bodyHtml){
+  return`<div style="background:#fff;border-radius:18px;border:1.5px solid #E2E8F0;overflow:hidden;margin-bottom:12px">
+    <div style="padding:12px 14px;border-bottom:1px solid #F1F5F9;display:flex;align-items:center;justify-content:space-between">
+      <div style="font-size:13px;font-weight:800;color:#1E293B">${title}</div>
+      <span style="font-size:14px;font-weight:800;color:${colorHex}">${count}</span>
+    </div>
+    <div style="padding:8px 10px">${bodyHtml||`<div style="padding:10px;text-align:center;font-size:11px;color:#CBD5E1">Nada aqui — bom sinal</div>`}</div>
+  </div>`;
+}
+function markReviewDone(){S.lastReview=todayISO();persist();renderReview();}
+function renderReview(){
+  const el=document.getElementById("view-review");if(!el)return;
+  const todayS=todayISO();
+  const inboxOld=S.tasks.filter(t=>isInbox(t)&&!t.done&&taskAgeDays(t)>=3).sort((a,b)=>taskAgeDays(b)-taskAgeDays(a));
+  const overdue=S.tasks.filter(t=>!t.done&&t.deadline&&t.deadline<todayS).sort((a,b)=>a.deadline.localeCompare(b.deadline));
+  const sevenAhead=new Date();sevenAhead.setDate(sevenAhead.getDate()+7);
+  const sevenS=dStr(sevenAhead);
+  const upcoming=S.tasks.filter(t=>!t.done&&t.deadline&&t.deadline>=todayS&&t.deadline<=sevenS).sort((a,b)=>a.deadline.localeCompare(b.deadline));
+  const adiadas=S.tasks.filter(t=>!t.done&&wasCarriedFrom(t,todayS)).sort((a,b)=>(a.plannedDate||"").localeCompare(b.plannedDate||""));
+  const rowMini=(t,extra)=>`<div onclick="editTask(${t.id})" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:12px;background:#F8FAFC;margin-bottom:6px;cursor:pointer">
+    <span style="font-size:12.5px;font-weight:600;color:#1E293B;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.title)}</span>
+    <span style="font-size:11px;font-weight:700;color:#64748B;flex-shrink:0">${extra}</span>
+  </div>`;
+  el.innerHTML=`
+    <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:14px 16px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:10px">
+      <div>
+        <div style="font-size:13px;font-weight:800;color:#1E293B">Última revisão</div>
+        <div style="font-size:12px;color:#64748B">${S.lastReview?fmtDate(S.lastReview):"ainda não feita"}</div>
+      </div>
+      <button onclick="markReviewDone()" style="padding:9px 14px;border-radius:12px;background:#1E293B;color:#fff;font-size:12px;font-weight:700">✓ Revisão feita hoje</button>
+    </div>
+    ${reviewSectionHtml("📥 Caixa de Entrada parada (3+ dias)",inboxOld.length,"#7C3AED",inboxOld.map(t=>rowMini(t,`há ${taskAgeDays(t)}d`)).join(""))}
+    ${reviewSectionHtml("🔴 Vencidas",overdue.length,"#EF4444",overdue.map(t=>rowMini(t,fmtDate(t.deadline))).join(""))}
+    ${reviewSectionHtml("↻ Adiadas (planejadas, ainda não feitas)",adiadas.length,"#F59E0B",adiadas.map(t=>rowMini(t,`desde ${fmtDate(t.plannedDate)}`)).join(""))}
+    ${reviewSectionHtml("📅 Prazos nos próximos 7 dias",upcoming.length,"#2B6CB0",upcoming.map(t=>rowMini(t,fmtDate(t.deadline))).join(""))}
+  `;
+}
 function updateTabs(){
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t.dataset.view===S.view));
   const n=inboxCount();
@@ -716,9 +810,9 @@ function updateTabs(){
   if(b)b.innerHTML=n>0?` <span style="display:inline-block;min-width:14px;padding:0 4px;border-radius:99px;background:#7C3AED;color:#fff;font-size:9px;font-weight:800;line-height:14px;vertical-align:2px">${n}</span>`:"";
 }
 function updateNavTitle(){
-  const t={day:`${S.day} de ${MONTHS[S.month]}`,month:`${MONTHS[S.month]} ${S.year}`,annual:String(S.year),week:()=>{const w=getWeekDates(S.weekOffset);return`${w[0].getDate()} – ${w[6].getDate()} ${MONTHS[w[6].getMonth()]}`;},matriz:"Matriz de Eisenhower",network:"👥 Network",loans:"📦 Empréstimos",backup:"💾 Backup"};
+  const t={day:`${S.day} de ${MONTHS[S.month]}`,month:`${MONTHS[S.month]} ${S.year}`,annual:String(S.year),week:()=>{const w=getWeekDates(S.weekOffset);return`${w[0].getDate()} – ${w[6].getDate()} ${MONTHS[w[6].getMonth()]}`;},matriz:"Matriz de Eisenhower",review:"🔍 Revisão",network:"👥 Network",loans:"📦 Empréstimos",backup:"💾 Backup"};
   const v=t[S.view];document.getElementById("nav-title").textContent=typeof v==="function"?v():(v||"");
-  const noNav=S.view==='matriz'||S.view==='loans'||S.view==='backup'||S.view==='network';
+  const noNav=S.view==='matriz'||S.view==='loans'||S.view==='backup'||S.view==='network'||S.view==='review';
   document.querySelectorAll('.nav-row .nav-btn[onclick*="navPrev"],.nav-row .nav-btn[onclick*="navNext"]').forEach(b=>b.style.visibility=noNav?'hidden':'visible');
 }
 
@@ -1049,6 +1143,7 @@ function taskRowHtml(t){
       <div class="task-title ${t.done?"done":""}">${esc(t.title)}</div>
       <div class="task-meta">
         <span style="color:${p.color};font-weight:700">${p.short}</span>
+        ${t.projectRef?`<span style="color:#2B6CB0;font-weight:700">🗂️ ${esc(t.projectRef.titulo)}</span>`:""}
         ${t.delegate?`<span class="deleg-badge${isDeadlineToday?" due-today":""}">👤 ${esc(t.delegate)}${isDeadlineToday?" · hoje!":""}</span>`:""}
         ${peopleBadgeHtml(t)}
         ${carried?`<span style="color:#F59E0B;font-weight:600">↻ desde ${fmtDate(t.plannedDate)}</span>`:""}
@@ -1082,16 +1177,18 @@ function setView(v){
   S.view=v;
   if(v!=='matriz')S.weekOffset=0;
   // Show/hide special full-page views
-  const isSpecial=v==='loans'||v==='backup';
+  const isSpecial=v==='loans'||v==='backup'||v==='review';
   document.getElementById('content').style.display=isSpecial?'none':'block';
   document.getElementById('view-loans').style.display=v==='loans'?'block':'none';
   document.getElementById('view-backup').style.display=v==='backup'?'block':'none';
+  document.getElementById('view-review').style.display=v==='review'?'block':'none';
   document.getElementById('fab').style.display=isSpecial?'none':(v==='day'?'none':'flex');
   document.getElementById('fab-mini').style.display=isSpecial?'none':'flex';
   updateTabs();
   updateNavTitle();
   if(v==='loans'){renderLoans();return;}
   if(v==='backup')return;
+  if(v==='review'){renderReview();return;}
   render();
 }
 
@@ -1454,7 +1551,15 @@ function generateRecurrences(baseTask,count){
 }
 
 function editTask(id){const t=S.tasks.find(x=>x.id===id);if(t)openTaskModal(t);}
-function toggleTask(id){S.tasks=S.tasks.map(t=>t.id===id?{...t,done:!t.done,doneDate:!t.done?todayISO():""}:t);persist();render();}
+function toggleTask(id){
+  S.tasks=S.tasks.map(t=>{
+    if(t.id!==id)return t;
+    const nd=!t.done;
+    if(nd&&t.projectRef)pushProjectCompletion(t.projectRef.id);
+    return{...t,done:nd,doneDate:nd?todayISO():""};
+  });
+  persist();render();
+}
 function deleteTask(id){
   const t=S.tasks.find(x=>x.id===id);
   if(!t)return;
@@ -1740,6 +1845,7 @@ function scheduleReview(){
 // ─── INIT ─────────────────────────────────────────────────────────────────────
 try{
   loadState();
+  syncProjectsBridge();
   if(S.notifOk)scheduleReview();
   render();
 }catch(err){
