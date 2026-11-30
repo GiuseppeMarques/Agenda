@@ -276,7 +276,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.2.1</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.3.0</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
@@ -347,14 +347,15 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.2.1</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.3.0</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">🗂️ Projetos</div>
       <div id="bridge-status" style="font-size:12px;color:#64748B;line-height:1.6;margin-bottom:10px"></div>
-      <button class="save-btn" onclick="document.getElementById('import-projetos').click()" style="margin:0 0 8px">📥 Trazer etapas do Projetos (arquivo)</button>
+      <button class="save-btn" onclick="agendaDriveSync(true)" style="margin:0 0 8px">☁️ Sincronizar com o Projetos (Drive)</button>
+      <button class="save-btn" onclick="document.getElementById('import-projetos').click()" style="margin:0 0 8px;background:#fff;color:#1E293B;border:1.5px solid #E2E8F0">📥 Trazer etapas do Projetos (arquivo)</button>
       <input id="import-projetos" type="file" accept="application/json,.json" style="display:none" onchange="importProjetosFile(this)"/>
       <button class="save-btn" onclick="exportConclusoes()" style="margin:0 0 8px;background:#fff;color:#1E293B;border:1.5px solid #E2E8F0">📤 Enviar conclusões ao Projetos</button>
       <button class="save-btn" onclick="syncBridgeNow()" style="margin:0;background:#fff;color:#1E293B;border:1.5px solid #E2E8F0">🔄 Sincronizar (mesmo aparelho)</button>
@@ -596,12 +597,110 @@ function renderBridgeStatus(msg){
   const b=bridgeInfo();
   el.innerHTML=(msg?`<b style="color:#2B6CB0">${msg}</b><br>`:"")+
     `Etapas publicadas pelo Projetos neste aparelho: <b>${b.publicadas}</b><br>Já trazidas para a Agenda: <b>${b.importadas}</b><br>`+
-    `<span style="color:#94A3B8">Celular: use &quot;Trazer etapas do Projetos&quot; com o arquivo projetos-para-agenda.json. Etapas sem data não migram.</span>`;
+    `<span style="color:#94A3B8">A sincronização pelo Drive roda ao abrir a Agenda (ou toque no botão). Etapas sem data não migram.</span>`;
 }
 function syncBridgeNow(){
   const n=syncProjectsBridge();
   renderBridgeStatus(n>0?`${n} etapa${n>1?"s":""} nova${n>1?"s":""} na Caixa de Entrada`:"Nada novo para trazer");
   render();
+}
+
+/* ==================== SINCRONIZAÇÃO PELO GOOGLE DRIVE ====================
+   Mesmo método do Vistoria (login Google, escopo drive.file, mesma chave).
+   Dois arquivos fixos na pasta "Projetos e Agenda" (conta 10215ssci):
+   PROJETOS_PARA_AGENDA.json (etapas com data) e AGENDA_PARA_PROJETOS.json (conclusões). */
+var GD_CLIENT_ID='659798983978-pfasthvc84fgeltrke8mm8idfgv8cn1l.apps.googleusercontent.com';
+var GD_PASTA='Projetos e Agenda', GD_PASTA_KEY='gp_gdrive_pasta_v1';
+var GD_IDA='PROJETOS_PARA_AGENDA.json', GD_VOLTA='AGENDA_PARA_PROJETOS.json';
+var gdTok={t:'',ate:0}, gdOcupado=false;
+function gdCarregarGIS(){
+  return new Promise(function(ok,falha){
+    if(window.google&&google.accounts&&google.accounts.oauth2)return ok();
+    var sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;
+    sc.onload=function(){ok();};sc.onerror=function(){falha(new Error('sem internet ou o Google não respondeu'));};
+    document.head.appendChild(sc);
+  });
+}
+function gdToken(){
+  if(gdTok.t&&Date.now()<gdTok.ate)return Promise.resolve(gdTok.t);
+  return gdCarregarGIS().then(function(){
+    return new Promise(function(ok,falha){
+      var cli=google.accounts.oauth2.initTokenClient({
+        client_id:GD_CLIENT_ID,scope:'https://www.googleapis.com/auth/drive.file',login_hint:'10215ssci@gmail.com',
+        callback:function(r){
+          if(r&&r.access_token){gdTok={t:r.access_token,ate:Date.now()+(Number(r.expires_in||3600)-120)*1000};ok(gdTok.t);}
+          else falha(new Error((r&&(r.error_description||r.error))||'login não concluído'));
+        },
+        error_callback:function(e){falha(new Error((e&&(e.message||e.type))||'login cancelado'));}
+      });
+      cli.requestAccessToken({prompt:''});
+    });
+  });
+}
+function gdApi(url,tok,opt){
+  opt=opt||{};opt.headers=Object.assign({Authorization:'Bearer '+tok},opt.headers||{});
+  return fetch(url,opt).then(function(r){
+    if(!r.ok)return r.text().then(function(t){throw new Error('Drive '+r.status+': '+t.slice(0,120));});
+    return r;
+  });
+}
+function gdPasta(tok){
+  var salvo=localStorage.getItem(GD_PASTA_KEY);
+  var busca=function(){
+    var q=encodeURIComponent("name='"+GD_PASTA+"' and mimeType='application/vnd.google-apps.folder' and trashed=false");
+    return gdApi('https://www.googleapis.com/drive/v3/files?q='+q+'&fields=files(id)',tok).then(function(r){return r.json();}).then(function(j){
+      if(j.files&&j.files.length)return j.files[0].id;
+      return gdApi('https://www.googleapis.com/drive/v3/files?fields=id',tok,{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({name:GD_PASTA,mimeType:'application/vnd.google-apps.folder'})}).then(function(r){return r.json();}).then(function(x){return x.id;});
+    }).then(function(id){localStorage.setItem(GD_PASTA_KEY,id);return id;});
+  };
+  if(!salvo)return busca();
+  return gdApi('https://www.googleapis.com/drive/v3/files/'+salvo+'?fields=id,trashed',tok).then(function(r){return r.json();})
+    .then(function(j){if(j.trashed)throw new Error('lixeira');return salvo;})
+    .catch(function(){localStorage.removeItem(GD_PASTA_KEY);return busca();});
+}
+function gdAchar(tok,pasta,nome){
+  var q=encodeURIComponent("'"+pasta+"' in parents and name='"+nome+"' and trashed=false");
+  return gdApi('https://www.googleapis.com/drive/v3/files?q='+q+'&fields=files(id)',tok).then(function(r){return r.json();}).then(function(j){return (j.files&&j.files[0])?j.files[0].id:null;});
+}
+function gdLer(tok,pasta,nome){
+  return gdAchar(tok,pasta,nome).then(function(id){
+    if(!id)return null;
+    return gdApi('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media',tok).then(function(r){return r.json();});
+  });
+}
+function gdGravar(tok,pasta,nome,obj){
+  var corpo=JSON.stringify(obj);
+  return gdAchar(tok,pasta,nome).then(function(id){
+    if(id)return gdApi('https://www.googleapis.com/upload/drive/v3/files/'+id+'?uploadType=media',tok,{method:'PATCH',headers:{'Content-Type':'application/json'},body:corpo});
+    return gdApi('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id',tok,{method:'POST',
+      headers:{'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':'application/json'},
+      body:JSON.stringify({name:nome,parents:[pasta]})}).then(function(r){
+        var loc=r.headers.get('Location');if(!loc)throw new Error('o Drive não devolveu o endereço de envio');
+        return gdApi(loc,tok,{method:'PUT',headers:{'Content-Type':'application/json'},body:corpo});
+      });
+  });
+}
+function gdSessao(){
+  if(!navigator.onLine)return Promise.reject(new Error('sem internet'));
+  return gdToken().then(function(tok){return gdPasta(tok).then(function(pasta){return {tok:tok,pasta:pasta};});});
+}
+
+function agendaDriveSync(manual){
+  if(gdOcupado)return Promise.resolve();
+  gdOcupado=true;if(manual)renderBridgeStatus("☁️ Sincronizando…");
+  return gdSessao().then(function(s){
+    return gdLer(s.tok,s.pasta,GD_IDA).then(function(d){
+      var n=(d&&Array.isArray(d.itens))?syncProjectsBridge(d.itens):0;
+      var ids=S.tasks.filter(function(t){return t.projectRef&&t.done;}).map(function(t){return t.projectRef.id;});
+      return gdGravar(s.tok,s.pasta,GD_VOLTA,{tipo:"agenda-para-projetos",geradoEm:new Date().toISOString(),conclusoes:ids}).then(function(){
+        if(n>0)render();
+        renderBridgeStatus("☁️ "+(n>0?n+" etapa(s) nova(s) na Caixa de Entrada":"Nada novo no Projetos")+(ids.length?" · "+ids.length+" conclusão(ões) enviada(s)":""));
+      });
+    });
+  }).catch(function(e){
+    if(manual)renderBridgeStatus("⚠️ Não sincronizou ("+e.message+").");
+  }).then(function(){gdOcupado=false;});
 }
 function importProjetosFile(input){
   const file=input.files&&input.files[0];if(!file)return;
@@ -1899,11 +1998,12 @@ function scheduleReview(){
 
 // ─── INIT ─────────────────────────────────────────────────────────────────────
 document.addEventListener("visibilitychange",()=>{
-  if(!document.hidden){try{if(syncProjectsBridge()>0)render();}catch{}}
+  if(!document.hidden){try{if(syncProjectsBridge()>0)render();}catch{} try{agendaDriveSync(false);}catch{}}
 });
 try{
   loadState();
   syncProjectsBridge();
+  try{agendaDriveSync(false);}catch{}
   if(S.notifOk)scheduleReview();
   render();
 }catch(err){
