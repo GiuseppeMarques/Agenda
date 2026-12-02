@@ -277,7 +277,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.6.4</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.7.0</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
@@ -349,7 +349,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.6.4</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.7.0</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -544,14 +544,14 @@ function loadState(){
   S.loans=ls("agd_loans",[]);
   S.people=ls("agd_people",[]);
   S.lastReview=ls("agd_lastreview",null);
-  S.propostas=ls("agd_props",[]);S.propDec=ls("agd_prop_dec",{});S.propFreq=ls("agd_prop_freq","abrir");S.propLast=ls("agd_prop_last",0);S.relatorios=ls("agd_relatorios",[]);S.lastMove=ls("agd_lastmove",null);
+  S.propostas=ls("agd_props",[]);S.propDec=ls("agd_prop_dec",{});S.propFreq=ls("agd_prop_freq","abrir");S.propLast=ls("agd_prop_last",0);S.relatorios=ls("agd_relatorios",[]);S.unarq=ls("agd_unarq",{});S.lastMove=ls("agd_lastmove",null);
   S.bridgeImported=ls("agd_bridge_imported",[]);
   S.notifOk=safeNotifOk();
   try{
     localStorage.setItem("__test__","1");localStorage.removeItem("__test__");
   }catch{_usingMemFallback=true;}
 }
-function persist(){ss("agd_t4",S.tasks);ss("agd_loans",S.loans);ss("agd_j4",S.journal);ss("agd_p4",S.princDay);ss("agd_people",S.people);ss("agd_lastreview",S.lastReview);ss("agd_bridge_imported",S.bridgeImported);ss("agd_props",S.propostas||[]);ss("agd_prop_dec",S.propDec||{});ss("agd_prop_freq",S.propFreq||"abrir");ss("agd_prop_last",S.propLast||0);ss("agd_relatorios",S.relatorios||[]);ss("agd_lastmove",S.lastMove||null);}
+function persist(){ss("agd_t4",S.tasks);ss("agd_loans",S.loans);ss("agd_j4",S.journal);ss("agd_p4",S.princDay);ss("agd_people",S.people);ss("agd_lastreview",S.lastReview);ss("agd_bridge_imported",S.bridgeImported);ss("agd_props",S.propostas||[]);ss("agd_prop_dec",S.propDec||{});ss("agd_prop_freq",S.propFreq||"abrir");ss("agd_prop_last",S.propLast||0);ss("agd_relatorios",S.relatorios||[]);ss("agd_unarq",S.unarq||{});ss("agd_lastmove",S.lastMove||null);}
 
 // ─── PONTE COM O APLICATIVO DE PROJETOS (gerenciador-projetos) ─────────────────
 // Mesma origem (GitHub Pages do mesmo usuário) → mesmo localStorage no mesmo
@@ -714,7 +714,7 @@ function agendaDriveSync(manual){
 }
 
 // ─── PROPOSTAS DO CLAUDE (e-mails que pedem ação, lançados por mim no Drive) ───
-const REL_ARQ="RELATORIO_EMAILS.json",PROP_ARQ="PROPOSTAS_CLAUDE.json",PROP_DEC="DECISOES_AGENDA.json";
+const REL_ARQ="RELATORIO_EMAILS.json",PROP_ARQ="PROPOSTAS_CLAUDE.json",PROP_DEC="DECISOES_AGENDA.json";const UNARQ_ARQ="DESARQUIVAR_AGENDA.json",UNARQ_OK="DESARQUIVADOS_CLAUDE.json";
 const PROP_FREQS=[["manual","Só manual"],["abrir","Ao abrir a Agenda"],["60","A cada 1 hora (com a Agenda aberta)"],["180","A cada 3 horas (com a Agenda aberta)"]];
 let propOcupado=false,propMsg="";
 function propPendentes(){return (S.propostas||[]).filter(p=>p&&p.id&&!(S.propDec||{})[p.id]);}
@@ -726,7 +726,7 @@ function propostasPull(manual){
   return gdSessao().then(function(s){
     const q=encodeURIComponent("name='"+PROP_ARQ+"' and trashed=false");
     const baixar=nome=>gdApi("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent("name='"+nome+"' and trashed=false")+"&orderBy=modifiedTime%20desc&pageSize=1&fields=files(id)",s.tok).then(r=>r.json()).then(j=>{const f=(j.files||[])[0];return f?gdApi("https://www.googleapis.com/drive/v3/files/"+f.id+"?alt=media",s.tok).then(r=>r.json()):null;});
-    return baixar(REL_ARQ).then(rel=>{if(rel&&Array.isArray(rel.dias)){S.relatorios=rel.dias.slice(0,14);persist();}}).catch(function(){}).then(()=>
+    return baixar(REL_ARQ).then(rel=>{if(rel&&Array.isArray(rel.dias)){S.relatorios=rel.dias.slice(0,14);persist();}}).catch(function(){}).then(()=>baixar(UNARQ_OK)).then(ok=>{if(ok&&Array.isArray(ok.ids)){ok.ids.forEach(id=>{if(S.unarq[id])S.unarq[id].status="feito";});persist();}}).catch(function(){}).then(()=>
     gdApi("https://www.googleapis.com/drive/v3/files?q="+q+"&orderBy=modifiedTime%20desc&pageSize=1&fields=files(id,modifiedTime)",s.tok)).then(r=>r.json()).then(j=>{
       const f=(j.files||[])[0];
       if(!f){propMsg="Ainda não há arquivo de propostas no Drive (o Claude ainda não lançou nenhuma).";return;}
@@ -785,13 +785,24 @@ function propDesfazer(id){
   delete S.propDec[id];
   persist();updateTabs();render();renderProps();propEnviarDecisoes();
 }
+function unarqPedir(id){
+  S.unarq=S.unarq||{};
+  S.unarq[id]={em:new Date().toISOString(),status:"pedido"};
+  persist();renderProps();
+  gdSessao().then(function(sx){
+    const pedidos=Object.keys(S.unarq).filter(k=>S.unarq[k].status==="pedido").map(k=>({id:k,em:S.unarq[k].em}));
+    return gdGravar(sx.tok,sx.pasta,UNARQ_ARQ,{tipo:"desarquivar-agenda",atualizadoEm:new Date().toISOString(),pedidos:pedidos});
+  }).catch(function(){propMsg="⚠️ Pedido guardado, mas não enviou ao Drive. Toque em Buscar agora com internet para tentar de novo.";renderProps();});
+}
 function propEnviarDecisoes(){
   gdSessao().then(function(s){return gdGravar(s.tok,s.pasta,PROP_DEC,propDecisoesObj());}).catch(function(){});
 }
 function relHtml(){
   const R=(S.relatorios||[]).slice().sort((a,b)=>(b.data||"").localeCompare(a.data||""));
   if(!R.length)return"";
-  const linha=(g)=>`<div style="font-size:12.5px;color:#334155;line-height:1.5;padding:5px 0;border-top:1px solid #F1F5F9">${g.bandeira?"🚩 ":""}<b>${esc(g.categoria||g.tema||"")}</b>${(g.linha||g.resumo)?": "+esc(g.linha||g.resumo):""}${g.acao?" ⚠️":""}</div>`;
+  const mail=(m)=>{const st=(S.unarq||{})[m.id];const est=st?(st.status==="feito"?'<span style="color:#15803D;font-weight:700">✅ Voltou para a caixa de entrada</span>':'<span style="color:#B45309;font-weight:700">⏳ Pedido enviado: volta na próxima conferência do Claude</span>'):(m.arquivado?`<button onclick="unarqPedir('${esc(m.id)}')" style="padding:5px 9px;border-radius:9px;border:1.5px solid #CBD5E1;background:#fff;font-size:11px;font-weight:700;color:#334155">↩️ Voltar para a caixa</button>`:'<span style="color:#94A3B8">na caixa de entrada</span>');
+    return`<div style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:11.5px;color:#475569"><span style="flex:1;min-width:0;line-height:1.4">${m.arquivado?"📥 ":""}${esc(m.assunto||m.id)}<br>${est}</span><a href="https://mail.google.com/mail/u/0/#all/${encodeURIComponent(m.id)}" target="_blank" rel="noopener" style="flex-shrink:0;font-size:11px;font-weight:700;color:#2B6CB0">Abrir</a></div>`;};
+  const linha=(g)=>`<div style="font-size:12.5px;color:#334155;line-height:1.5;padding:5px 0;border-top:1px solid #F1F5F9">${g.bandeira?"🚩 ":""}<b>${esc(g.categoria||g.tema||"")}</b>${(g.linha||g.resumo)?": "+esc(g.linha||g.resumo):""}${g.acao?" ⚠️":""}${(g.emails&&g.emails.length)?`<details style="margin-top:3px"><summary style="font-size:11px;color:#64748B;cursor:pointer">${g.emails.length} e-mail(s): ver e devolver à caixa</summary><div style="margin-top:4px">${g.emails.map(mail).join("")}</div></details>`:""}</div>`;
   const dia=(d,aberto)=>{
     const L=(d.grupos&&d.grupos.length?d.grupos:d.itens)||[];
     const band=L.filter(g=>g.bandeira).length;
