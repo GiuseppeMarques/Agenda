@@ -277,7 +277,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.6.1</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.6.2</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
@@ -349,7 +349,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.6.1</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.6.2</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -764,13 +764,26 @@ function propAprovar(id){
     notes:"E-mail: "+((p.origem&&p.origem.de)||"")+" · "+((p.origem&&p.origem.assunto)||"")+((p.origem&&p.origem.data)?" ("+p.origem.data+")":"")+(p.resumo?"\n"+p.resumo:""),
     delegate:"",recurrence:"",recurrenceCount:0,personIds:[]};
   S.tasks=[...S.tasks,task];
-  S.propDec[id]={decisao:"aprovada",dataEscolhida:data||"",titulo:p.titulo||"",em:new Date().toISOString()};
+  S.propDec[id]={decisao:"aprovada",dataEscolhida:data||"",titulo:p.titulo||"",taskId:task.id,em:new Date().toISOString()};
   persist();updateTabs();renderProps();propEnviarDecisoes();
 }
 function propRecusar(id){
   const p=S.propostas.find(x=>x.id===id);
   S.propDec[id]={decisao:"recusada",titulo:p?p.titulo:"",em:new Date().toISOString()};
   persist();updateTabs();renderProps();propEnviarDecisoes();
+}
+function propDesfazer(id){
+  const d=(S.propDec||{})[id];if(!d)return;
+  let msg="Desfazer esta decisão? A proposta volta para a lista de pendentes.";
+  let tk=null;
+  if(d.decisao==="aprovada"){
+    tk=d.taskId?S.tasks.find(t=>t.id===d.taskId):S.tasks.find(t=>t.title===d.titulo&&typeof t.notes==="string"&&t.notes.indexOf("E-mail:")===0);
+    if(tk)msg="Desfazer a aprovação? A missão \""+tk.title+"\" será removida da Agenda e a proposta volta para os pendentes.";
+  }
+  if(!confirm(msg))return;
+  if(tk)S.tasks=S.tasks.filter(t=>t.id!==tk.id);
+  delete S.propDec[id];
+  persist();updateTabs();render();renderProps();propEnviarDecisoes();
 }
 function propEnviarDecisoes(){
   gdSessao().then(function(s){return gdGravar(s.tok,s.pasta,PROP_DEC,propDecisoesObj());}).catch(function(){});
@@ -787,7 +800,7 @@ function relHtml(){
 function renderProps(){
   const el=document.getElementById("view-props");if(!el)return;
   const pend=propPendentes().sort((a,b)=>(a.dataSugerida||a.prazoOficial||"9999").localeCompare(b.dataSugerida||b.prazoOficial||"9999"));
-  const dec=Object.keys(S.propDec||{}).map(id=>Object.assign({id},S.propDec[id])).sort((a,b)=>(b.em||"").localeCompare(a.em||"")).slice(0,10);
+  const dec=Object.keys(S.propDec||{}).map(id=>Object.assign({id},S.propDec[id])).sort((a,b)=>(b.em||"").localeCompare(a.em||"")).slice(0,20);
   const card=p=>{const o=p.origem||{};return`<div style="background:#fff;border:1.5px solid #FECACA;border-radius:16px;padding:14px;margin-bottom:12px">
     <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:4px">${esc(p.titulo||"")}</div>
     <div style="font-size:11.5px;color:#64748B;line-height:1.5;margin-bottom:8px">✉️ ${esc(o.de||"")}${o.assunto?" · "+esc(o.assunto):""}${o.data?" · recebido em "+esc(o.data):""}</div>
@@ -810,7 +823,7 @@ function renderProps(){
   </div>
   ${relHtml()}
   ${pend.length?pend.map(card).join(""):`<div style="padding:18px;text-align:center;font-size:12px;color:#94A3B8">Nenhuma proposta esperando decisão.</div>`}
-  ${dec.length?`<div style="font-size:11px;font-weight:800;color:#94A3B8;margin:14px 0 6px;letter-spacing:.04em">DECIDIDAS RECENTEMENTE</div>`+dec.map(d=>`<div style="padding:9px 12px;border-radius:12px;background:#F8FAFC;margin-bottom:6px;font-size:12px;color:#475569">${d.decisao==="aprovada"?"✅":"✖️"} ${esc(d.titulo||d.id)}${d.dataEscolhida?" · "+fmtBR(d.dataEscolhida):""}</div>`).join(""):""}`;
+  ${dec.length?`<div style="font-size:11px;font-weight:800;color:#94A3B8;margin:14px 0 6px;letter-spacing:.04em">DECIDIDAS RECENTEMENTE</div>`+dec.map(d=>`<div style="display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;background:#F8FAFC;margin-bottom:6px;font-size:12px;color:#475569"><span style="flex:1;min-width:0">${d.decisao==="aprovada"?"✅":"✖️"} ${esc(d.titulo||d.id)}${d.dataEscolhida?" · "+fmtBR(d.dataEscolhida):""}</span><button onclick="propDesfazer('${esc(d.id)}')" style="flex-shrink:0;padding:6px 10px;border-radius:10px;border:1.5px solid #CBD5E1;background:#fff;font-size:11.5px;font-weight:700;color:#334155">↩️ Desfazer</button></div>`).join(""):""}`;
 }
 function importProjetosFile(input){
   const file=input.files&&input.files[0];if(!file)return;
