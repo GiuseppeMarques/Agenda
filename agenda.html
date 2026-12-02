@@ -277,7 +277,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.6.3</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.6.4</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
@@ -349,7 +349,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.6.3</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.6.4</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -817,7 +817,8 @@ function renderProps(){
       <button class="save-btn" style="margin:0;flex:2" onclick="propAprovar('${esc(p.id)}')">✅ Aprovar</button>
       <button class="save-btn" style="margin:0;flex:1;background:#fff;color:#B91C1C;border:1.5px solid #FECACA" onclick="propRecusar('${esc(p.id)}')">Recusar</button>
     </div></div>`;};
-  el.innerHTML=`<div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
+  const status=`<div style="font-size:11.5px;font-weight:600;color:#2B6CB0;margin:0 2px 10px">${esc(propMsg)}</div>`;
+  const cfg=`<div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
     <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">📨 Propostas e relatório do Claude</div>
     <div style="font-size:12px;color:#64748B;line-height:1.6;margin-bottom:10px">Tarefas que o Claude encontrou nos e-mails. Nada entra na Agenda sem a sua aprovação. Aprovada, vira missão na Caixa de Entrada com a data escolhida.</div>
     <button class="save-btn" style="margin:0 0 8px" onclick="propostasPull(true)">☁️ Buscar propostas agora</button>
@@ -825,10 +826,10 @@ function renderProps(){
     <div style="font-size:11px;font-weight:700;color:#64748B;margin-bottom:4px">Atualização automática</div>
     <select onchange="propSetFreq(this.value)" style="width:100%;padding:10px;border:1.5px solid #E2E8F0;border-radius:12px;font-size:13px">${PROP_FREQS.map(f=>`<option value="${f[0]}"${(S.propFreq||"abrir")===f[0]?" selected":""}>${f[1]}</option>`).join("")}</select>
     <div style="font-size:10.5px;color:#94A3B8;margin-top:6px;line-height:1.5">A Agenda só consegue buscar sozinha enquanto estiver aberta. O Claude lê os e-mails nos horários da tarefa agendada dele.</div>
-  </div>
-  ${relHtml()}
+  </div>`;
+  el.innerHTML=status+`${relHtml()}
   ${pend.length?pend.map(card).join(""):`<div style="padding:18px;text-align:center;font-size:12px;color:#94A3B8">Nenhuma proposta esperando decisão.</div>`}
-  ${dec.length?`<div style="font-size:11px;font-weight:800;color:#94A3B8;margin:14px 0 6px;letter-spacing:.04em">DECIDIDAS RECENTEMENTE</div>`+dec.map(d=>`<div style="display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;background:#F8FAFC;margin-bottom:6px;font-size:12px;color:#475569"><span style="flex:1;min-width:0">${d.decisao==="aprovada"?"✅":"✖️"} ${esc(d.titulo||d.id)}${d.dataEscolhida?" · "+fmtBR(d.dataEscolhida):""}</span><button onclick="propDesfazer('${esc(d.id)}')" style="flex-shrink:0;padding:6px 10px;border-radius:10px;border:1.5px solid #CBD5E1;background:#fff;font-size:11.5px;font-weight:700;color:#334155">↩️ Desfazer</button></div>`).join(""):""}`;
+  ${dec.length?`<div style="font-size:11px;font-weight:800;color:#94A3B8;margin:14px 0 6px;letter-spacing:.04em">DECIDIDAS RECENTEMENTE</div>`+dec.map(d=>`<div style="display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;background:#F8FAFC;margin-bottom:6px;font-size:12px;color:#475569"><span style="flex:1;min-width:0">${d.decisao==="aprovada"?"✅":"✖️"} ${esc(d.titulo||d.id)}${d.dataEscolhida?" · "+fmtBR(d.dataEscolhida):""}</span><button onclick="propDesfazer('${esc(d.id)}')" style="flex-shrink:0;padding:6px 10px;border-radius:10px;border:1.5px solid #CBD5E1;background:#fff;font-size:11.5px;font-weight:700;color:#334155">↩️ Desfazer</button></div>`).join(""):""}`+`<div style="height:14px"></div>`+cfg;
 }
 function importProjetosFile(input){
   const file=input.files&&input.files[0];if(!file)return;
