@@ -276,13 +276,14 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.3.0</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.6.0</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
       <button class="tab" data-view="month" onclick="setView('month')">Mês</button>
       <button class="tab" data-view="annual" onclick="setView('annual')">Ano</button>
       <button class="tab" data-view="matriz" onclick="setView('matriz')">Matriz<span id="matriz-badge"></span></button>
+      <button class="tab" data-view="props" onclick="setView('props')">📨<span id="props-badge"></span></button>
       <button class="tab" data-view="review" onclick="setView('review')">🔍</button>
       <button class="tab" data-view="network" onclick="setView('network')">👥</button>
       <button class="tab" data-view="loans" onclick="setView('loans')">📦</button>
@@ -347,7 +348,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.3.0</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.6.0</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -368,6 +369,7 @@ textarea{resize:none;}
 
   <!-- REVIEW VIEW (GTD: Refletir) -->
   <div id="view-review" style="display:none;padding:14px 16px 100px"></div>
+  <div id="view-props" style="display:none;padding:14px 16px 100px"></div>
 
   <button class="fab fab-mini" id="fab-mini" onclick="openMissaoModal()" title="Missão rápida">📥</button>
   <button class="fab" id="fab" onclick="fabAction()">+</button>
@@ -541,13 +543,14 @@ function loadState(){
   S.loans=ls("agd_loans",[]);
   S.people=ls("agd_people",[]);
   S.lastReview=ls("agd_lastreview",null);
+  S.propostas=ls("agd_props",[]);S.propDec=ls("agd_prop_dec",{});S.propFreq=ls("agd_prop_freq","abrir");S.propLast=ls("agd_prop_last",0);S.relatorios=ls("agd_relatorios",[]);S.lastMove=ls("agd_lastmove",null);
   S.bridgeImported=ls("agd_bridge_imported",[]);
   S.notifOk=safeNotifOk();
   try{
     localStorage.setItem("__test__","1");localStorage.removeItem("__test__");
   }catch{_usingMemFallback=true;}
 }
-function persist(){ss("agd_t4",S.tasks);ss("agd_loans",S.loans);ss("agd_j4",S.journal);ss("agd_p4",S.princDay);ss("agd_people",S.people);ss("agd_lastreview",S.lastReview);ss("agd_bridge_imported",S.bridgeImported);}
+function persist(){ss("agd_t4",S.tasks);ss("agd_loans",S.loans);ss("agd_j4",S.journal);ss("agd_p4",S.princDay);ss("agd_people",S.people);ss("agd_lastreview",S.lastReview);ss("agd_bridge_imported",S.bridgeImported);ss("agd_props",S.propostas||[]);ss("agd_prop_dec",S.propDec||{});ss("agd_prop_freq",S.propFreq||"abrir");ss("agd_prop_last",S.propLast||0);ss("agd_relatorios",S.relatorios||[]);ss("agd_lastmove",S.lastMove||null);}
 
 // ─── PONTE COM O APLICATIVO DE PROJETOS (gerenciador-projetos) ─────────────────
 // Mesma origem (GitHub Pages do mesmo usuário) → mesmo localStorage no mesmo
@@ -621,12 +624,18 @@ function gdCarregarGIS(){
     document.head.appendChild(sc);
   });
 }
+var gdTokP=null;
 function gdToken(){
   if(gdTok.t&&Date.now()<gdTok.ate)return Promise.resolve(gdTok.t);
+  if(gdTokP)return gdTokP;
+  gdTokP=gdToken2().then(function(t){gdTokP=null;return t;},function(e){gdTokP=null;throw e;});
+  return gdTokP;
+}
+function gdToken2(){
   return gdCarregarGIS().then(function(){
     return new Promise(function(ok,falha){
       var cli=google.accounts.oauth2.initTokenClient({
-        client_id:GD_CLIENT_ID,scope:'https://www.googleapis.com/auth/drive.file',login_hint:'10215ssci@gmail.com',
+        client_id:GD_CLIENT_ID,scope:'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.readonly',login_hint:'10215ssci@gmail.com',
         callback:function(r){
           if(r&&r.access_token){gdTok={t:r.access_token,ate:Date.now()+(Number(r.expires_in||3600)-120)*1000};ok(gdTok.t);}
           else falha(new Error((r&&(r.error_description||r.error))||'login não concluído'));
@@ -701,6 +710,106 @@ function agendaDriveSync(manual){
   }).catch(function(e){
     if(manual)renderBridgeStatus("⚠️ Não sincronizou ("+e.message+").");
   }).then(function(){gdOcupado=false;});
+}
+
+// ─── PROPOSTAS DO CLAUDE (e-mails que pedem ação, lançados por mim no Drive) ───
+const REL_ARQ="RELATORIO_EMAILS.json",PROP_ARQ="PROPOSTAS_CLAUDE.json",PROP_DEC="DECISOES_AGENDA.json";
+const PROP_FREQS=[["manual","Só manual"],["abrir","Ao abrir a Agenda"],["60","A cada 1 hora (com a Agenda aberta)"],["180","A cada 3 horas (com a Agenda aberta)"]];
+let propOcupado=false,propMsg="";
+function propPendentes(){return (S.propostas||[]).filter(p=>p&&p.id&&!(S.propDec||{})[p.id]);}
+function fmtBR(iso){if(!iso)return"—";const[a,m,d]=iso.split("-");return d&&m&&a?`${d}/${m}/${a}`:iso;}
+function propDecisoesObj(){return{tipo:"decisoes-agenda",atualizadoEm:new Date().toISOString(),decisoes:Object.keys(S.propDec||{}).map(id=>Object.assign({id},S.propDec[id]))};}
+function propostasPull(manual){
+  if(propOcupado)return Promise.resolve();
+  propOcupado=true;propMsg="☁️ Buscando propostas…";if(S.view==="props")renderProps();
+  return gdSessao().then(function(s){
+    const q=encodeURIComponent("name='"+PROP_ARQ+"' and trashed=false");
+    const baixar=nome=>gdApi("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent("name='"+nome+"' and trashed=false")+"&orderBy=modifiedTime%20desc&pageSize=1&fields=files(id)",s.tok).then(r=>r.json()).then(j=>{const f=(j.files||[])[0];return f?gdApi("https://www.googleapis.com/drive/v3/files/"+f.id+"?alt=media",s.tok).then(r=>r.json()):null;});
+    return baixar(REL_ARQ).then(rel=>{if(rel&&Array.isArray(rel.dias)){S.relatorios=rel.dias.slice(0,14);persist();}}).catch(function(){}).then(()=>
+    gdApi("https://www.googleapis.com/drive/v3/files?q="+q+"&orderBy=modifiedTime%20desc&pageSize=1&fields=files(id,modifiedTime)",s.tok)).then(r=>r.json()).then(j=>{
+      const f=(j.files||[])[0];
+      if(!f){propMsg="Ainda não há arquivo de propostas no Drive (o Claude ainda não lançou nenhuma).";return;}
+      return gdApi("https://www.googleapis.com/drive/v3/files/"+f.id+"?alt=media",s.tok).then(r=>r.json()).then(d=>{
+        let novas=0;
+        (d.propostas||[]).forEach(p=>{
+          if(!p||!p.id||(S.propDec||{})[p.id])return;
+          const i=S.propostas.findIndex(x=>x.id===p.id);
+          if(i>=0)S.propostas[i]=p;else{S.propostas.push(p);novas++;}
+        });
+        S.propLast=Date.now();persist();
+        propMsg="☁️ "+(novas?novas+" proposta(s) nova(s)":"Nenhuma proposta nova")+" · "+new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+        return gdGravar(s.tok,s.pasta,PROP_DEC,propDecisoesObj()).catch(function(){});
+      });
+    });
+  }).catch(function(e){
+    propMsg="⚠️ Não buscou ("+e.message+")."+(manual?"":" Toque em Buscar agora.");
+  }).then(function(){propOcupado=false;updateTabs();if(S.view==="props")renderProps();});
+}
+function propostasAuto(){
+  const f=S.propFreq||"abrir";
+  if(f==="manual"||propOcupado)return;
+  const gap=f==="abrir"?0:Number(f)*60000;
+  if(f!=="abrir"&&Date.now()-(S.propLast||0)<gap)return;
+  if(f==="abrir"&&window._propAbriu)return;
+  window._propAbriu=true;
+  propostasPull(false);
+}
+function propSetFreq(v){S.propFreq=v;persist();renderProps();}
+function propAprovar(id){
+  const p=S.propostas.find(x=>x.id===id);if(!p)return;
+  const inp=document.getElementById("pdate-"+id);const data=inp?inp.value:"";
+  const task={id:Date.now()+Math.floor(Math.random()*1000),title:p.titulo||"(sem título)",priority:"inbox",
+    plannedDate:data||"",plannedTime:"",deadline:p.prazoOficial||"",deadlineTime:"",month:selMK(),done:false,doneDate:"",
+    notes:"E-mail: "+((p.origem&&p.origem.de)||"")+" · "+((p.origem&&p.origem.assunto)||"")+((p.origem&&p.origem.data)?" ("+p.origem.data+")":"")+(p.resumo?"\n"+p.resumo:""),
+    delegate:"",recurrence:"",recurrenceCount:0,personIds:[]};
+  S.tasks=[...S.tasks,task];
+  S.propDec[id]={decisao:"aprovada",dataEscolhida:data||"",titulo:p.titulo||"",em:new Date().toISOString()};
+  persist();updateTabs();renderProps();propEnviarDecisoes();
+}
+function propRecusar(id){
+  const p=S.propostas.find(x=>x.id===id);
+  S.propDec[id]={decisao:"recusada",titulo:p?p.titulo:"",em:new Date().toISOString()};
+  persist();updateTabs();renderProps();propEnviarDecisoes();
+}
+function propEnviarDecisoes(){
+  gdSessao().then(function(s){return gdGravar(s.tok,s.pasta,PROP_DEC,propDecisoesObj());}).catch(function(){});
+}
+function relHtml(){
+  const R=(S.relatorios||[]).slice().sort((a,b)=>(b.data||"").localeCompare(a.data||""));
+  if(!R.length)return"";
+  const dia=(d,aberto)=>`<details ${aberto?"open":""} style="background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:10px 12px;margin-bottom:8px">
+    <summary style="font-size:13px;font-weight:800;color:#1E293B;cursor:pointer">📋 ${fmtBR(d.data)} · ${(d.itens||[]).length} e-mail(s)${d.acao?` · <span style="color:#DC2626">${d.acao} pedem ação</span>`:""}</summary>
+    <div style="margin-top:8px">${(d.itens||[]).map(i=>`<div style="font-size:12px;color:#334155;line-height:1.5;padding:4px 0;border-top:1px solid #F1F5F9"><b>${esc(i.tema||"")}</b>${i.resumo?": "+esc(i.resumo):""}${i.acao?" ⚠️":""}</div>`).join("")}</div>
+    ${d.arquivados?`<div style="font-size:11px;color:#94A3B8;margin-top:6px">${d.arquivados} arquivado(s) (solenidades e afins)</div>`:""}</details>`;
+  return`<div style="font-size:11px;font-weight:800;color:#94A3B8;margin:2px 0 6px;letter-spacing:.04em">RELATÓRIO DOS E-MAILS</div>`+R.map((d,i)=>dia(d,i===0)).join("")+`<div style="height:10px"></div>`;
+}
+function renderProps(){
+  const el=document.getElementById("view-props");if(!el)return;
+  const pend=propPendentes().sort((a,b)=>(a.dataSugerida||a.prazoOficial||"9999").localeCompare(b.dataSugerida||b.prazoOficial||"9999"));
+  const dec=Object.keys(S.propDec||{}).map(id=>Object.assign({id},S.propDec[id])).sort((a,b)=>(b.em||"").localeCompare(a.em||"")).slice(0,10);
+  const card=p=>{const o=p.origem||{};return`<div style="background:#fff;border:1.5px solid #FECACA;border-radius:16px;padding:14px;margin-bottom:12px">
+    <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:4px">${esc(p.titulo||"")}</div>
+    <div style="font-size:11.5px;color:#64748B;line-height:1.5;margin-bottom:8px">✉️ ${esc(o.de||"")}${o.assunto?" · "+esc(o.assunto):""}${o.data?" · recebido em "+esc(o.data):""}</div>
+    ${p.resumo?`<div style="font-size:12px;color:#334155;line-height:1.5;margin-bottom:8px">${esc(p.resumo)}</div>`:""}
+    <div style="font-size:12px;color:#334155;margin-bottom:8px">Prazo oficial: <b>${p.prazoOficial?fmtBR(p.prazoOficial):"não informado"}</b></div>
+    <div style="font-size:11px;font-weight:700;color:#64748B;margin-bottom:4px">Data para resolver (sugerida pelo Claude, editável)</div>
+    <input type="date" id="pdate-${esc(p.id)}" value="${esc(p.dataSugerida||"")}" style="width:100%;padding:10px;border:1.5px solid #E2E8F0;border-radius:12px;font-size:14px;margin-bottom:10px"/>
+    <div style="display:flex;gap:8px">
+      <button class="save-btn" style="margin:0;flex:2" onclick="propAprovar('${esc(p.id)}')">✅ Aprovar</button>
+      <button class="save-btn" style="margin:0;flex:1;background:#fff;color:#B91C1C;border:1.5px solid #FECACA" onclick="propRecusar('${esc(p.id)}')">Recusar</button>
+    </div></div>`;};
+  el.innerHTML=`<div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
+    <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">📨 Propostas e relatório do Claude</div>
+    <div style="font-size:12px;color:#64748B;line-height:1.6;margin-bottom:10px">Tarefas que o Claude encontrou nos e-mails. Nada entra na Agenda sem a sua aprovação. Aprovada, vira missão na Caixa de Entrada com a data escolhida.</div>
+    <button class="save-btn" style="margin:0 0 8px" onclick="propostasPull(true)">☁️ Buscar propostas agora</button>
+    <div style="font-size:11.5px;font-weight:600;color:#2B6CB0;margin-bottom:10px">${esc(propMsg)}</div>
+    <div style="font-size:11px;font-weight:700;color:#64748B;margin-bottom:4px">Atualização automática</div>
+    <select onchange="propSetFreq(this.value)" style="width:100%;padding:10px;border:1.5px solid #E2E8F0;border-radius:12px;font-size:13px">${PROP_FREQS.map(f=>`<option value="${f[0]}"${(S.propFreq||"abrir")===f[0]?" selected":""}>${f[1]}</option>`).join("")}</select>
+    <div style="font-size:10.5px;color:#94A3B8;margin-top:6px;line-height:1.5">A Agenda só consegue buscar sozinha enquanto estiver aberta. O Claude lê os e-mails nos horários da tarefa agendada dele.</div>
+  </div>
+  ${relHtml()}
+  ${pend.length?pend.map(card).join(""):`<div style="padding:18px;text-align:center;font-size:12px;color:#94A3B8">Nenhuma proposta esperando decisão.</div>`}
+  ${dec.length?`<div style="font-size:11px;font-weight:800;color:#94A3B8;margin:14px 0 6px;letter-spacing:.04em">DECIDIDAS RECENTEMENTE</div>`+dec.map(d=>`<div style="padding:9px 12px;border-radius:12px;background:#F8FAFC;margin-bottom:6px;font-size:12px;color:#475569">${d.decisao==="aprovada"?"✅":"✖️"} ${esc(d.titulo||d.id)}${d.dataEscolhida?" · "+fmtBR(d.dataEscolhida):""}</div>`).join(""):""}`;
 }
 function importProjetosFile(input){
   const file=input.files&&input.files[0];if(!file)return;
@@ -962,12 +1071,69 @@ function updateTabs(){
   const n=inboxCount();
   const b=document.getElementById("matriz-badge");
   if(b)b.innerHTML=n>0?` <span style="display:inline-block;min-width:14px;padding:0 4px;border-radius:99px;background:#7C3AED;color:#fff;font-size:9px;font-weight:800;line-height:14px;vertical-align:2px">${n}</span>`:"";
+  const pn=propPendentes().length,pb=document.getElementById("props-badge");
+  if(pb)pb.innerHTML=pn>0?` <span style="display:inline-block;min-width:14px;padding:0 4px;border-radius:99px;background:#DC2626;color:#fff;font-size:9px;font-weight:800;line-height:14px;vertical-align:2px">${pn}</span>`:"";
 }
 function updateNavTitle(){
-  const t={day:`${S.day} de ${MONTHS[S.month]}`,month:`${MONTHS[S.month]} ${S.year}`,annual:String(S.year),week:()=>{const w=getWeekDates(S.weekOffset);return`${w[0].getDate()} – ${w[6].getDate()} ${MONTHS[w[6].getMonth()]}`;},matriz:"Matriz de Eisenhower",review:"🔍 Revisão",network:"👥 Network",loans:"📦 Empréstimos",backup:"💾 Backup"};
+  const t={day:`${S.day} de ${MONTHS[S.month]}`,month:`${MONTHS[S.month]} ${S.year}`,annual:String(S.year),week:()=>{const w=getWeekDates(S.weekOffset);return`${w[0].getDate()} – ${w[6].getDate()} ${MONTHS[w[6].getMonth()]}`;},matriz:"Matriz de Eisenhower",review:"🔍 Revisão",props:"📨 Propostas",network:"👥 Network",loans:"📦 Empréstimos",backup:"💾 Backup"};
   const v=t[S.view];document.getElementById("nav-title").textContent=typeof v==="function"?v():(v||"");
-  const noNav=S.view==='matriz'||S.view==='loans'||S.view==='backup'||S.view==='network'||S.view==='review';
+  const noNav=S.view==='matriz'||S.view==='loans'||S.view==='backup'||S.view==='network'||S.view==='review'||S.view==='props';
   document.querySelectorAll('.nav-row .nav-btn[onclick*="navPrev"],.nav-row .nav-btn[onclick*="navNext"]').forEach(b=>b.style.visibility=noNav?'hidden':'visible');
+}
+
+
+// ─── REMANEJAR DIA (trocar ou mover toda a programação entre dois dias) ───────
+let _rmA="",_rmB="",_rmModo="trocar";
+function rmTarefas(ds){return tasksForDate(ds).filter(t=>!t.done);}
+function abrirRemanejar(ds){
+  _rmA=ds;_rmB=addInterval(ds,"daily",1);_rmModo="trocar";
+  let m=document.getElementById("mo-remanejar");
+  if(!m){m=document.createElement("div");m.id="mo-remanejar";m.style.cssText="position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:9999;display:flex;align-items:flex-end;justify-content:center";document.body.appendChild(m);}
+  m.style.display="flex";renderRemanejar();
+}
+function fecharRemanejar(){const m=document.getElementById("mo-remanejar");if(m)m.style.display="none";}
+function rmSet(k,v){if(k==="a")_rmA=v;else if(k==="b")_rmB=v;else _rmModo=v;renderRemanejar();}
+function rmDia(ds){if(!ds)return"—";const[y,m,d]=ds.split("-").map(Number);const w=["domingo","segunda","terça","quarta","quinta","sexta","sábado"][new Date(y,m-1,d).getDay()];return`${w}, ${p2(d)}/${p2(m)}`;}
+function rmCalc(){
+  const ta=rmTarefas(_rmA),tb=_rmModo==="trocar"?rmTarefas(_rmB):[];
+  const mover=[...ta.map(t=>({t,para:_rmB})),...tb.map(t=>({t,para:_rmA}))];
+  const aviso=mover.filter(x=>x.t.deadline&&x.para>x.t.deadline).length;
+  return{ta,tb,mover,aviso};
+}
+function renderRemanejar(){
+  const m=document.getElementById("mo-remanejar");if(!m)return;
+  const c=rmCalc();const igual=_rmA===_rmB||!_rmA||!_rmB;
+  const op=(v,txt)=>`<button onclick="rmSet('modo','${v}')" style="flex:1;padding:10px 6px;border-radius:12px;font-size:12.5px;font-weight:700;border:1.5px solid ${_rmModo===v?"#2B6CB0":"#E2E8F0"};background:${_rmModo===v?"#EBF4FF":"#fff"};color:${_rmModo===v?"#2B6CB0":"#64748B"}">${txt}</button>`;
+  m.innerHTML=`<div style="background:#fff;width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:18px 18px 26px;max-height:90vh;overflow:auto">
+    <div style="font-size:16px;font-weight:800;color:#1E293B;margin-bottom:12px">🔁 Remanejar dias</div>
+    <div style="display:flex;gap:8px;margin-bottom:12px">${op("trocar","⇄ Trocar os dois dias")}${op("mover","→ Mover tudo de um para o outro")}</div>
+    <div style="font-size:11px;font-weight:700;color:#64748B;margin-bottom:4px">${_rmModo==="trocar"?"Dia 1":"Tirar as tarefas deste dia"}</div>
+    <input type="date" value="${_rmA}" onchange="rmSet('a',this.value)" style="width:100%;padding:10px;border:1.5px solid #E2E8F0;border-radius:12px;font-size:14px;margin-bottom:2px"/>
+    <div style="font-size:11px;color:#94A3B8;margin-bottom:10px">${rmDia(_rmA)} · ${c.ta.length} tarefa(s) a fazer</div>
+    <div style="font-size:11px;font-weight:700;color:#64748B;margin-bottom:4px">${_rmModo==="trocar"?"Dia 2":"Passar para este dia"}</div>
+    <input type="date" value="${_rmB}" onchange="rmSet('b',this.value)" style="width:100%;padding:10px;border:1.5px solid #E2E8F0;border-radius:12px;font-size:14px;margin-bottom:2px"/>
+    <div style="font-size:11px;color:#94A3B8;margin-bottom:12px">${rmDia(_rmB)} · ${rmTarefas(_rmB).length} tarefa(s) a fazer</div>
+    <div style="background:#F8FAFC;border-radius:12px;padding:10px 12px;font-size:12px;color:#334155;line-height:1.6;margin-bottom:12px">
+      ${_rmModo==="trocar"?`As ${c.ta.length} tarefa(s) de ${rmDia(_rmA)} vão para ${rmDia(_rmB)}, e as ${c.tb.length} de ${rmDia(_rmB)} vão para ${rmDia(_rmA)}.`:`As ${c.ta.length} tarefa(s) de ${rmDia(_rmA)} vão para ${rmDia(_rmB)}, que fica com ${c.ta.length+rmTarefas(_rmB).length} no total.`}
+      Os horários são mantidos. Tarefas já concluídas não mudam.
+      ${c.aviso?`<br><b style="color:#B45309">⚠️ ${c.aviso} tarefa(s) ficariam depois do prazo final.</b>`:""}
+    </div>
+    <div style="display:flex;gap:8px"><button class="save-btn" style="margin:0;flex:2" ${igual||!c.mover.length?"disabled style='margin:0;flex:2;opacity:.5'":""} onclick="confirmarRemanejo()">Confirmar</button>
+    <button class="save-btn" style="margin:0;flex:1;background:#fff;color:#64748B;border:1.5px solid #E2E8F0" onclick="fecharRemanejar()">Cancelar</button></div>
+  </div>`;
+}
+function confirmarRemanejo(){
+  const c=rmCalc();if(_rmA===_rmB||!c.mover.length)return;
+  const ids=[];
+  c.mover.forEach(x=>{const t=S.tasks.find(y=>y.id===x.t.id);if(!t)return;ids.push({id:t.id,de:t.plannedDate||"",deMonth:t.month});t.plannedDate=x.para;});
+  S.lastMove={em:new Date().toISOString(),ids};
+  persist();fecharRemanejar();render();
+}
+function desfazerRemanejo(){
+  if(!S.lastMove||!S.lastMove.ids)return;
+  if(!confirm("Voltar as "+S.lastMove.ids.length+" tarefa(s) para as datas de antes?"))return;
+  S.lastMove.ids.forEach(r=>{const t=S.tasks.find(y=>y.id===r.id);if(t)t.plannedDate=r.de;});
+  S.lastMove=null;persist();render();
 }
 
 // ─── DAY VIEW ─────────────────────────────────────────────────────────────────
@@ -982,7 +1148,7 @@ function renderDay(){
   // ── Resumo por quadrante (visão rápida — "o que preciso fazer agora?") ──
   const activeToday=tasksForDate(ds).filter(t=>!t.done);
   const quadCounts=PRIORITIES.map(p=>({p,n:activeToday.filter(t=>effPrio(t).id===p.id).length}));
-  const quadStrip=`<div style="display:flex;gap:6px;padding:12px 16px 0">
+  const quadStrip=`<div style="padding:12px 16px 0"><button onclick="abrirRemanejar('${ds}')" style="width:100%;padding:9px;border-radius:12px;border:1.5px solid #CBD5E1;background:#fff;color:#334155;font-size:12.5px;font-weight:700">🔁 Remanejar este dia (trocar ou mover tarefas)</button>${S.lastMove&&S.lastMove.ids&&S.lastMove.ids.length?`<button onclick="desfazerRemanejo()" style="width:100%;margin-top:6px;padding:8px;border-radius:12px;border:1.5px dashed #FCA5A5;background:#fff;color:#B91C1C;font-size:12px;font-weight:700">↩️ Desfazer o último remanejamento (${S.lastMove.ids.length} tarefa${S.lastMove.ids.length>1?"s":""})</button>`:""}</div><div style="display:flex;gap:6px;padding:12px 16px 0">
     ${quadCounts.map(({p,n})=>`<button onclick="S.view='matriz';S.matrizScope='day';render()" style="flex:1;padding:8px 4px;border-radius:12px;background:${n>0?p.bg:"#F8FAFC"};border:1px solid ${n>0?p.border:"#F1F5F9"};text-align:center">
       <div style="font-size:15px;font-weight:800;color:${n>0?p.color:"#CBD5E1"}">${n}</div>
       <div style="font-size:9px;font-weight:700;color:${n>0?p.color:"#CBD5E1"};text-transform:uppercase;letter-spacing:.03em;margin-top:1px">${p.short}</div>
@@ -1331,11 +1497,12 @@ function setView(v){
   S.view=v;
   if(v!=='matriz')S.weekOffset=0;
   // Show/hide special full-page views
-  const isSpecial=v==='loans'||v==='backup'||v==='review';
+  const isSpecial=v==='loans'||v==='backup'||v==='review'||v==='props';
   document.getElementById('content').style.display=isSpecial?'none':'block';
   document.getElementById('view-loans').style.display=v==='loans'?'block':'none';
   document.getElementById('view-backup').style.display=v==='backup'?'block':'none';
   document.getElementById('view-review').style.display=v==='review'?'block':'none';
+  document.getElementById('view-props').style.display=v==='props'?'block':'none';
   document.getElementById('fab').style.display=isSpecial?'none':(v==='day'?'none':'flex');
   document.getElementById('fab-mini').style.display=isSpecial?'none':'flex';
   updateTabs();
@@ -1343,6 +1510,7 @@ function setView(v){
   if(v==='loans'){renderLoans();return;}
   if(v==='backup'){renderBridgeStatus();return;}
   if(v==='review'){renderReview();return;}
+  if(v==='props'){renderProps();return;}
   render();
 }
 
@@ -1998,12 +2166,13 @@ function scheduleReview(){
 
 // ─── INIT ─────────────────────────────────────────────────────────────────────
 document.addEventListener("visibilitychange",()=>{
-  if(!document.hidden){try{if(syncProjectsBridge()>0)render();}catch{} try{agendaDriveSync(false);}catch{}}
+  if(!document.hidden){try{if(syncProjectsBridge()>0)render();}catch{} try{agendaDriveSync(false);}catch{} try{propostasAuto();}catch{}}
 });
 try{
   loadState();
   syncProjectsBridge();
   try{agendaDriveSync(false);}catch{}
+  try{propostasAuto();setInterval(propostasAuto,300000);updateTabs();}catch{}
   if(S.notifOk)scheduleReview();
   render();
 }catch(err){
