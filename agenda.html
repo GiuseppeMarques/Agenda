@@ -277,7 +277,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.9.1</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.9.2</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
@@ -349,7 +349,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.9.1</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.9.2</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -827,14 +827,13 @@ function mailDesfazer(id){
   if(estavaFeito){unarqPedir(id);}else{renderProps();}
   mailEnviar();
 }
-const REL_ORDEM=["Precisam de ação","Formaturas","Solenidades","Troca de comando","Cursos e seleções","Promoções e resultados","Atas e compras","Pessoal e movimentações","Boletins","Outros"];
-const REL_ICO={"Precisam de ação":"⚠️","Formaturas":"🎓","Solenidades":"🎖️","Troca de comando":"🚩","Cursos e seleções":"📚","Promoções e resultados":"📈","Atas e compras":"🛒","Pessoal e movimentações":"👥","Boletins":"📰","Outros":"📌"};
+const REL_ORDEM=["Precisam de ação","Formaturas e solenidades","Troca de comando","Cursos, seleções e promoções","Atas e compras","Pessoal e movimentações","Boletins","Outros"];
+const REL_ICO={"Precisam de ação":"⚠️","Formaturas e solenidades":"🎓","Troca de comando":"🚩","Cursos, seleções e promoções":"📚","Atas e compras":"🛒","Pessoal e movimentações":"👥","Boletins":"📰","Outros":"📌"};
 function relPorAssunto(a){
   a=(a||"").toLowerCase();
   if(/passagem de comando|assun[çc][ãa]o de comando|transmiss[ãa]o de comando|troca de comando|posse do comandante/.test(a))return"Troca de comando";
-  if(/mirim|formatura|guarda-vidas|\bcbc\b|golfinho|comunit[áa]rio/.test(a))return"Formaturas";
-  if(/solenidade|anivers|corrida|anos do cbmsc|cerim[ôo]nia/.test(a))return"Solenidades";
-  if(/curso|cepp|cipeg|\bcii\b|sele[çc][ãa]o|tcc|inscri/.test(a))return"Cursos e seleções";
+  if(/mirim|formatura|guarda-vidas|\bcbc\b|golfinho|comunit[áa]rio|solenidade|anivers|corrida|anos do cbmsc|cerim[ôo]nia/.test(a))return"Formaturas e solenidades";
+  if(/curso|cepp|cipeg|\bcii\b|sele[çc][ãa]o|tcc|inscri|promo[çc]|conceito profissional|chamada de/.test(a))return"Cursos, seleções e promoções";
   if(/boletim|bcbm|\bbi\b/.test(a))return"Boletins";
   if(/cincatarina|\birp\b|\bata\b|atas|licita|preg[ãa]o|-dlf|documentos fiscais/.test(a))return"Atas e compras";
   if(/escala|movimenta|di[áa]ria|avalia[çc][ãa]o|-dp\b|telemedicina/.test(a))return"Pessoal e movimentações";
@@ -845,11 +844,8 @@ function relCat(nome,assunto){
   if(/precisam/.test(n))return"Precisam de ação";
   if(n==="outros"||!n)return relPorAssunto(assunto)||"Outros";
   if(/troca de comando/.test(n))return"Troca de comando";
-  if(/^(formaturas?|bombeiro mirim)$/.test(n))return"Formaturas";
-  if(/^solenidades?$/.test(n))return"Solenidades";
-  if(/formaturas e solenidades/.test(n))return relPorAssunto(assunto)==="Solenidades"?"Solenidades":(relPorAssunto(assunto)==="Troca de comando"?"Troca de comando":"Formaturas");
-  if(/curso/.test(n))return"Cursos e seleções";
-  if(/aprovado|promo|resultado/.test(n))return"Promoções e resultados";
+  if(/formatura|solenidade|bombeiro mirim/.test(n))return relPorAssunto(assunto)==="Troca de comando"?"Troca de comando":"Formaturas e solenidades";
+  if(/curso|sele[çc]|aprovado|promo|resultado/.test(n))return"Cursos, seleções e promoções";
   if(/compra|ata|licita/.test(n))return"Atas e compras";
   if(/pessoal|moviment/.test(n))return"Pessoal e movimentações";
   if(/boletim/.test(n))return"Boletins";
