@@ -277,7 +277,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.8.1</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.9.0</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
@@ -349,7 +349,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.8.1</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.9.0</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -827,33 +827,88 @@ function mailDesfazer(id){
   if(estavaFeito){unarqPedir(id);}else{renderProps();}
   mailEnviar();
 }
+const REL_ORDEM=["Precisam de ação","Formaturas e solenidades","Cursos e seleções","Promoções e resultados","Compras e atas","Pessoal e movimentações","Boletins","Outros"];
+const REL_ICO={"Precisam de ação":"⚠️","Formaturas e solenidades":"🎖️","Cursos e seleções":"🎓","Promoções e resultados":"📈","Compras e atas":"🛒","Pessoal e movimentações":"👥","Boletins":"📰","Outros":"📌"};
+function relCat(nome,assunto){
+  const n=(nome||"").toLowerCase(),a=(assunto||"").toLowerCase();
+  if(n==="comandantes"||n==="outros"||!n){
+    if(/mirim|formatura|solenidade|guarda-vidas|cbc|golfinho|anivers|corrida|anos do cbmsc|passagem de comando|assun/.test(a))return"Formaturas e solenidades";
+    if(/curso|cepp|cipeg|\bcii\b|seleção|selecao|tcc|inscri/.test(a))return"Cursos e seleções";
+    if(/boletim|bcbm|\bbi\b/.test(a))return"Boletins";
+    if(/escala|movimenta|diária|diaria|avaliação|avaliacao|-dp\b/.test(a))return"Pessoal e movimentações";
+    if(n==="comandantes")return"Outros";
+  }
+  if(/formatura|solenidade|mirim|bombeiro mirim/.test(n))return"Formaturas e solenidades";
+  if(/curso/.test(n))return"Cursos e seleções";
+  if(/aprovado|promo|resultado/.test(n))return"Promoções e resultados";
+  if(/compra|ata/.test(n))return"Compras e atas";
+  if(/pessoal|moviment/.test(n))return"Pessoal e movimentações";
+  if(/boletim/.test(n))return"Boletins";
+  if(/precisam/.test(n))return"Precisam de ação";
+  return REL_ORDEM.indexOf(nome)>=0?nome:"Outros";
+}
+function relBlocos(d){
+  const L=(d.grupos&&d.grupos.length?d.grupos:[])||[];
+  const mapa={};let cmts=(d.comandantes||[]).slice();
+  L.forEach(g=>{
+    if(/comandante/i.test(g.categoria||"")&&g.linha&&!(d.comandantes||[]).length){g.linha.replace(/^[^:]*:\s*/,"").split(/\)\s*[,;]\s*|;\s*/).forEach(x=>{x=x.trim().replace(/\.$/,"");if(x)cmts.push(/\(/.test(x)&&!/\)$/.test(x)?x+")":x);});}
+    (g.emails||[]).forEach(m=>{
+      const k=m.arquivado===false&&g.acao?"Precisam de ação":relCat(g.categoria,m.assunto);
+      const b=mapa[k]=mapa[k]||{nome:k,emails:[],bandeira:false,linhas:[]};
+      b.emails.push(m);if(g.bandeira)b.bandeira=true;
+      if(g.linha&&b.linhas.indexOf(g.linha)<0&&!/comandante/i.test(g.categoria||""))b.linhas.push(g.linha);
+      if(m.cmt&&cmts.indexOf(m.cmt)<0)cmts.push(m.cmt);
+    });
+  });
+  const blocos=REL_ORDEM.filter(k=>mapa[k]).map(k=>mapa[k]);
+  return{blocos:blocos,cmts:cmts};
+}
+function mailLote(data,nome){
+  const d=(S.relatorios||[]).find(x=>x.data===data);if(!d)return;
+  const b=relBlocos(d).blocos.find(x=>x.nome===nome);if(!b)return;
+  const pend=b.emails.filter(m=>!(S.mailDec||{})[m.id]);if(!pend.length)return;
+  const dentro=pend.filter(m=>!m.arquivado).length;
+  if(!confirm("Em \""+nome+"\": "+(dentro?dentro+" e-mail(s) serão arquivados e ":"")+pend.length+" sairão desta lista (ficam em \"Já resolvidos\", com desfazer). Continuar?"))return;
+  pend.forEach(m=>{S.mailDec[m.id]={acao:m.arquivado?"visto":"arquivar",em:new Date().toISOString(),status:"pedido",assunto:m.assunto||""};});
+  persist();updateTabs();render();renderProps();if(dentro)mailEnviar();
+}
 function relHtml(){
   const R=(S.relatorios||[]).slice().sort((a,b)=>(b.data||"").localeCompare(a.data||""));
   if(!R.length)return"";
-  const bt=(t,f,cor)=>`<button onclick="${f}" style="padding:5px 8px;border-radius:9px;border:1.5px solid ${cor||"#CBD5E1"};background:#fff;font-size:11px;font-weight:700;color:${cor||"#334155"}">${t}</button>`;
+  const bt=(t,f,cor)=>`<button onclick="${f}" style="padding:6px 9px;border-radius:9px;border:1.5px solid ${cor||"#CBD5E1"};background:#fff;font-size:11px;font-weight:700;color:${cor||"#334155"}">${t}</button>`;
+  const fd=iso=>iso&&/^\d{4}-\d{2}-\d{2}$/.test(iso)?iso.slice(8)+"/"+iso.slice(5,7):"";
   const mail=(m)=>{const st=(S.unarq||{})[m.id];const q=esc(m.id);
     let est;
-    if(st)est=st.status==="feito"?'<span style="color:#15803D;font-weight:700">✅ Voltou para a caixa de entrada</span>':'<span style="color:#B45309;font-weight:700">⏳ Pedido enviado: volta na próxima conferência do Claude</span>';
+    if(st)est=st.status==="feito"?'<div style="color:#15803D;font-weight:700;margin-top:4px">✅ Voltou para a caixa de entrada</div>':'<div style="color:#B45309;font-weight:700;margin-top:4px">⏳ Pedido enviado: volta na próxima conferência</div>';
     else{const b=[];
       if(m.arquivado)b.push(bt("↩️ Voltar para a caixa","unarqPedir('"+q+"')"));else b.push(bt("📥 Arquivar","mailDecidir('"+q+"','arquivar')"));
       b.push(bt("✅ Tarefa","mailDecidir('"+q+"','tarefa')","#15803D"));
-      b.push(m.arquivado?bt("✔️ Visto","mailDecidir('"+q+"','visto')"):bt("📌 Manter na caixa","mailDecidir('"+q+"','caixa')"));
-      est='<span style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">'+b.join("")+'</span>';}
-    return`<div style="padding:6px 0;font-size:11.5px;color:#475569;border-top:1px dashed #F1F5F9"><div style="display:flex;align-items:flex-start;gap:8px"><span style="flex:1;min-width:0;line-height:1.4">${m.arquivado?"📥 ":""}${esc(m.assunto||m.id)}</span><a href="https://mail.google.com/mail/u/0/#all/${encodeURIComponent(m.id)}" target="_blank" rel="noopener" style="flex-shrink:0;font-size:11px;font-weight:700;color:#2B6CB0">Abrir</a></div>${est}</div>`;};
-  const linha=(g0)=>{const g=g0;const todos=g.emails||[];const pend=todos.filter(m=>!(S.mailDec||{})[m.id]);if(todos.length&&!pend.length)return"";return`<div style="font-size:12.5px;color:#334155;line-height:1.5;padding:5px 0;border-top:1px solid #F1F5F9">${g.bandeira?"🚩 ":""}<b>${esc(g.categoria||g.tema||"")}</b>${(g.linha||g.resumo)?": "+esc(g.linha||g.resumo):""}${g.acao?" ⚠️":""}${pend.length?`<details open style="margin-top:3px"><summary style="font-size:11px;color:#64748B;cursor:pointer">${pend.length} e-mail(s) a decidir${pend.length<todos.length?" ("+(todos.length-pend.length)+" já resolvido(s))":""}</summary><div style="margin-top:4px">${pend.map(mail).join("")}</div></details>`:""}</div>`;};
+      b.push(m.arquivado?bt("✔️ Visto","mailDecidir('"+q+"','visto')"):bt("📌 Manter","mailDecidir('"+q+"','caixa')"));
+      est='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+b.join("")+'</div>';}
+    const ti=(m.cidade?esc(m.cidade)+(m.tipo?" · "+esc(m.tipo):""):esc(m.assunto||m.id));
+    const sub=m.cidade?esc(m.assunto||""):"";
+    const dt=m.evento?`<span style="background:#EEF2FF;color:#3730A3;border-radius:7px;padding:1px 6px;font-size:10.5px;font-weight:800;margin-left:6px">${fd(m.evento)}</span>`:"";
+    return`<div style="padding:8px 0;border-top:1px solid #F1F5F9;font-size:12px;color:#334155"><div style="display:flex;align-items:flex-start;gap:8px"><div style="flex:1;min-width:0;line-height:1.4"><b>${ti}</b>${dt}${m.arquivado?' <span style="color:#94A3B8;font-size:10.5px">📥 arquivado</span>':""}${sub?`<div style="color:#64748B;font-size:11px">${sub}</div>`:""}${m.tarefa?`<div style="color:#1E293B;font-size:11.5px;margin-top:2px">👉 ${esc(m.tarefa)}${m.prazo?" · prazo "+fd(m.prazo):""}</div>`:""}</div><a href="https://mail.google.com/mail/u/0/#all/${encodeURIComponent(m.id)}" target="_blank" rel="noopener" style="flex-shrink:0;font-size:11px;font-weight:700;color:#2B6CB0">Abrir</a></div>${est}</div>`;};
+  const bloco=(b,data)=>{
+    const pend=b.emails.filter(m=>!(S.mailDec||{})[m.id]);if(!pend.length)return"";
+    const acao=b.nome==="Precisam de ação";
+    const naCaixa=pend.filter(m=>!m.arquivado).length,arq=pend.length-naCaixa;
+    pend.sort((x,y)=>(x.evento||"9999").localeCompare(y.evento||"9999"));
+    const cont=[naCaixa?naCaixa+" na caixa":"",arq?arq+" arquivado(s)":""].filter(Boolean).join(" · ");
+    const resumo=b.linhas.length===1&&b.linhas[0].length>=25&&b.linhas[0].length<=170?`<div style="font-size:11.5px;color:#475569;line-height:1.45;margin-top:3px">${esc(b.linhas[0])}</div>`:"";
+    return`<div style="background:#fff;border:1.5px solid ${acao?"#FECACA":"#E2E8F0"};border-radius:14px;padding:11px 12px;margin-bottom:10px">
+      <div style="display:flex;align-items:center;gap:8px"><div style="flex:1;font-size:13.5px;font-weight:800;color:#1E293B">${REL_ICO[b.nome]||"📌"} ${esc(b.nome)} ${b.bandeira?"🚩":""}</div><div style="font-size:11px;color:#64748B;font-weight:700">${cont}</div></div>
+      ${resumo}
+      ${acao?"":`<div style="margin-top:8px">${bt((naCaixa?"📥 Arquivar todos (":"✔️ Dar visto em todos (")+pend.length+")","mailLote('"+esc(data)+"','"+esc(b.nome)+"')")}</div>`}
+      <details ${acao?"open":""} style="margin-top:6px"><summary style="font-size:11.5px;font-weight:700;color:#2B6CB0;cursor:pointer">${acao?"Itens":"Ver os "+pend.length+" e-mails"}</summary>${pend.map(mail).join("")}</details></div>`;};
   const dia=(d,aberto)=>{
-    const L0=(d.grupos&&d.grupos.length?d.grupos:d.itens)||[];
-    const pendG=g=>(g.emails||[]).filter(m=>!(S.mailDec||{})[m.id]);
-    const soArq=g=>g.emails&&g.emails.length&&!g.bandeira&&!g.acao&&pendG(g).every(m=>m.arquivado);
-    const L=L0.filter(g=>!soArq(g)),LA=L0.filter(g=>soArq(g)&&pendG(g).length);
-    const nArq=LA.reduce((n,g)=>n+pendG(g).length,0);
-    const band=L.filter(g=>g.bandeira).length;
-    L.sort((a,b)=>(b.bandeira?2:0)+(b.acao?1:0)-((a.bandeira?2:0)+(a.acao?1:0)));
-    return`<details ${aberto?"open":""} style="background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:10px 12px;margin-bottom:8px">
-    <summary style="font-size:13px;font-weight:800;color:#1E293B;cursor:pointer">📋 ${fmtBR(d.data)}${band?` · <span style="color:#B45309">🚩 ${band}</span>`:""}${d.acao?` · <span style="color:#DC2626">${d.acao} pedem ação</span>`:""}${d.total?` · ${d.total} e-mails`:""}</summary>
-    <div style="margin-top:8px">${L.map(linha).join("")||(nArq?'<div style="font-size:12px;color:#15803D">Nada pendente na caixa.</div>':'<div style="font-size:12px;color:#94A3B8">Nenhum e-mail.</div>')}</div>
-    ${nArq?`<details style="margin-top:8px;background:#F8FAFC;border-radius:10px;padding:8px 10px"><summary style="font-size:12px;font-weight:800;color:#64748B;cursor:pointer">📥 Arquivados (${nArq})</summary><div style="margin-top:4px">${LA.map(linha).join("")}</div></details>`:""}
-    </details>`;};
+    const rb=relBlocos(d);
+    const html=rb.blocos.map(b=>bloco(b,d.data)).join("");
+    const strip=rb.cmts.length?`<div style="background:#FFFBEB;border:1.5px solid #FDE68A;border-radius:14px;padding:10px 12px;margin-bottom:10px"><div style="font-size:12.5px;font-weight:800;color:#92400E">🚩 Mudanças de comandante (${rb.cmts.length})</div>${rb.cmts.map(c=>`<div style="font-size:11.5px;color:#78350F;line-height:1.45;margin-top:4px">${esc(c)}</div>`).join("")}<div style="font-size:10.5px;color:#B45309;margin-top:4px">Já registradas na planilha "Comandantes por quartel".</div></div>`:"";
+    const nPend=rb.blocos.reduce((n,b)=>n+b.emails.filter(m=>!(S.mailDec||{})[m.id]).length,0);
+    return`<details ${aberto?"open":""} style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:14px;padding:10px 12px;margin-bottom:10px">
+    <summary style="font-size:13px;font-weight:800;color:#1E293B;cursor:pointer">📋 ${fmtBR(d.data)}${d.acao?` · <span style="color:#DC2626">${d.acao} pedem ação</span>`:""}${d.total?` · ${d.total} e-mails`:""} · ${nPend} a ver</summary>
+    <div style="margin-top:10px">${strip}${html||'<div style="font-size:12px;color:#15803D">Tudo decidido neste dia. 👍</div>'}</div></details>`;};
   const rs=Object.keys(S.mailDec||{}).map(id=>Object.assign({id},S.mailDec[id])).sort((a,b)=>(b.em||"").localeCompare(a.em||"")).slice(0,30);
   const nome={arquivar:"📥 Arquivar",tarefa:"✅ Virou tarefa",caixa:"📌 Mantido na caixa",visto:"✔️ Visto"};
   const resolv=rs.length?`<details style="background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:10px 12px;margin-bottom:8px"><summary style="font-size:12.5px;font-weight:800;color:#64748B;cursor:pointer">✔️ Já resolvidos (${rs.length})</summary><div style="margin-top:6px">${rs.map(r=>`<div style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:11.5px;color:#475569;border-top:1px dashed #F1F5F9"><span style="flex:1;min-width:0;line-height:1.4">${esc(r.assunto||r.id)}<br><span style="color:#94A3B8">${nome[r.acao]||r.acao}${r.status==="feito"?" · feito pelo Claude":(r.acao==="arquivar"||r.acao==="tarefa"?" · aguardando o Claude":"")}</span></span><button onclick="mailDesfazer('${esc(r.id)}')" style="flex-shrink:0;padding:5px 8px;border-radius:9px;border:1.5px solid #CBD5E1;background:#fff;font-size:11px;font-weight:700;color:#334155">↩️ Desfazer</button></div>`).join("")}</div></details>`:"";
