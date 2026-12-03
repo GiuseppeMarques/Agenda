@@ -277,7 +277,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.10.0</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.10.1</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
@@ -349,7 +349,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.10.0</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.10.1</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -544,14 +544,14 @@ function loadState(){
   S.loans=ls("agd_loans",[]);
   S.people=ls("agd_people",[]);
   S.lastReview=ls("agd_lastreview",null);
-  S.propostas=ls("agd_props",[]);S.propDec=ls("agd_prop_dec",{});S.propFreq=ls("agd_prop_freq","abrir");S.propLast=ls("agd_prop_last",0);S.relatorios=ls("agd_relatorios",[]);S.unarq=ls("agd_unarq",{});S.mailDec=ls("agd_maildec",{});S.lastMove=ls("agd_lastmove",null);
+  S.propostas=ls("agd_props",[]);S.propDec=ls("agd_prop_dec",{});S.propFreq=ls("agd_prop_freq","abrir");S.propLast=ls("agd_prop_last",0);S.relatorios=ls("agd_relatorios",[]);S.unarq=ls("agd_unarq",{});S.mailDec=ls("agd_maildec",{});S.relLido=ls("agd_rellido",{});S.lastMove=ls("agd_lastmove",null);
   S.bridgeImported=ls("agd_bridge_imported",[]);
   S.notifOk=safeNotifOk();
   try{
     localStorage.setItem("__test__","1");localStorage.removeItem("__test__");
   }catch{_usingMemFallback=true;}
 }
-function persist(){ss("agd_t4",S.tasks);ss("agd_loans",S.loans);ss("agd_j4",S.journal);ss("agd_p4",S.princDay);ss("agd_people",S.people);ss("agd_lastreview",S.lastReview);ss("agd_bridge_imported",S.bridgeImported);ss("agd_props",S.propostas||[]);ss("agd_prop_dec",S.propDec||{});ss("agd_prop_freq",S.propFreq||"abrir");ss("agd_prop_last",S.propLast||0);ss("agd_relatorios",S.relatorios||[]);ss("agd_unarq",S.unarq||{});ss("agd_maildec",S.mailDec||{});ss("agd_lastmove",S.lastMove||null);}
+function persist(){ss("agd_t4",S.tasks);ss("agd_loans",S.loans);ss("agd_j4",S.journal);ss("agd_p4",S.princDay);ss("agd_people",S.people);ss("agd_lastreview",S.lastReview);ss("agd_bridge_imported",S.bridgeImported);ss("agd_props",S.propostas||[]);ss("agd_prop_dec",S.propDec||{});ss("agd_prop_freq",S.propFreq||"abrir");ss("agd_prop_last",S.propLast||0);ss("agd_relatorios",S.relatorios||[]);ss("agd_unarq",S.unarq||{});ss("agd_maildec",S.mailDec||{});ss("agd_rellido",S.relLido||{});ss("agd_lastmove",S.lastMove||null);}
 
 // ─── PONTE COM O APLICATIVO DE PROJETOS (gerenciador-projetos) ─────────────────
 // Mesma origem (GitHub Pages do mesmo usuário) → mesmo localStorage no mesmo
@@ -854,18 +854,20 @@ function relCat(nome,assunto){
 }
 function relBlocos(d){
   const L=(d.grupos&&d.grupos.length?d.grupos:[])||[];
-  const mapa={};let cmts=(d.comandantes||[]).slice();
+  const mapa={};const lido=(S.relLido||{})[d.data]||{};let cmts=(d.comandantes||[]).slice();
   const get=k=>mapa[k]=mapa[k]||{nome:k,emails:[],bandeira:false,linhas:[]};
   L.forEach(g=>{
     const eCmd=/comandante/i.test(g.categoria||"");
     if(eCmd&&g.linha&&!(d.comandantes||[]).length){g.linha.replace(/^[^:]*:\s*/,"").split(/\)\s*[,;]\s*|;\s*/).forEach(x=>{x=x.trim().replace(/\.$/,"");if(x)cmts.push(/\(/.test(x)&&!/\)$/.test(x)?x+")":x);});}
     (g.emails||[]).forEach(m=>{
+      if(lido[m.id])return;
       let k=m.arquivado===false&&g.acao?"Precisam de ação":(eCmd?(relPorAssunto(m.assunto)||"Outros"):relCat(g.categoria,m.assunto));
       const b=get(k);b.emails.push(m);if(g.bandeira)b.bandeira=true;
       if(g.linha&&!eCmd&&b.linhas.indexOf(g.linha)<0)b.linhas.push(g.linha);
       if(m.cmt&&cmts.indexOf(m.cmt)<0)cmts.push(m.cmt);
     });
   });
+  cmts=cmts.filter(c=>!lido["c:"+c]);
   if(cmts.length){const b=get("Troca de comando");b.bandeira=true;b.cmts=cmts;}
   const blocos=REL_ORDEM.filter(k=>mapa[k]).map(k=>mapa[k]);
   return{blocos:blocos,cmts:cmts};
@@ -879,6 +881,16 @@ function mailLote(data,nome){
   pend.forEach(m=>{S.mailDec[m.id]={acao:m.arquivado?"visto":"arquivar",em:new Date().toISOString(),status:"pedido",assunto:m.assunto||""};});
   persist();updateTabs();render();renderProps();if(dentro)mailEnviar();
 }
+function relLer(data){
+  const d=(S.relatorios||[]).find(x=>x.data===data);if(!d)return;
+  const l=S.relLido[data]=S.relLido[data]||{};
+  (d.grupos||[]).forEach(g=>(g.emails||[]).forEach(m=>{l[m.id]=1;}));
+  (d.comandantes||[]).forEach(c=>{l["c:"+c]=1;});
+  relBlocos(Object.assign({},d,{comandantes:[]})).cmts.forEach(c=>{l["c:"+c]=1;});
+  l.__em=new Date().toISOString();
+  persist();renderProps();
+}
+function relReabrir(data){delete S.relLido[data];persist();renderProps();}
 function mailLoteDia(data){
   const d=(S.relatorios||[]).find(x=>x.data===data);if(!d)return;
   const pend=[];relBlocos(d).blocos.forEach(b=>{if(b.nome==="Precisam de ação")return;b.emails.forEach(m=>{if(!(S.mailDec||{})[m.id])pend.push(m);});});
@@ -920,16 +932,21 @@ function relHtml(){
       ${pend.length?`<details ${acao?"open":""} style="margin-top:6px"><summary style="font-size:11.5px;font-weight:700;color:#2B6CB0;cursor:pointer">${acao?"Itens":"Ver os "+pend.length+" e-mails"}</summary>${pend.map(mail).join("")}</details>`:""}</div>`;};
   const dia=(d,aberto)=>{
     const rb=relBlocos(d);
+    const lidoEm=((S.relLido||{})[d.data]||{}).__em;
+    if(lidoEm&&!rb.blocos.length)return"";
     const html=rb.blocos.map(b=>bloco(b,d.data)).join("");
     const strip="";
     const nPend=rb.blocos.reduce((n,b)=>n+b.emails.filter(m=>!(S.mailDec||{})[m.id]).length,0);
     return`<details ${aberto?"open":""} style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:14px;padding:10px 12px;margin-bottom:10px">
     <summary style="font-size:13px;font-weight:800;color:#1E293B;cursor:pointer">📋 ${fmtBR(d.data)}${d.acao?` · <span style="color:#DC2626">${d.acao} pedem ação</span>`:""}${d.total?` · ${d.total} e-mails`:""} · ${nPend} a ver</summary>
-    <div style="margin-top:10px">${nPend>1?`<button onclick="mailLoteDia('${esc(d.data)}')" style="width:100%;padding:11px;border-radius:12px;border:none;background:#15803D;color:#fff;font-size:13px;font-weight:800;margin-bottom:10px">🧹 Já vi tudo: limpar o dia (menos o que pede ação)</button>`:""}${strip}${html||'<div style="font-size:12px;color:#15803D">Tudo decidido neste dia. 👍</div>'}</div></details>`;};
+    <div style="margin-top:10px"><button onclick="relLer('${esc(d.data)}')" style="width:100%;padding:11px;border-radius:12px;border:1.5px solid #15803D;background:#fff;color:#15803D;font-size:13px;font-weight:800;margin-bottom:8px">✔️ Já li este relatório: fechar</button>${nPend>1?`<button onclick="mailLoteDia('${esc(d.data)}')" style="width:100%;padding:11px;border-radius:12px;border:none;background:#15803D;color:#fff;font-size:13px;font-weight:800;margin-bottom:10px">🧹 Já vi tudo: limpar o dia (menos o que pede ação)</button>`:""}${strip}${html||'<div style="font-size:12px;color:#15803D">Tudo decidido neste dia. 👍</div>'}</div></details>`;};
   const rs=Object.keys(S.mailDec||{}).map(id=>Object.assign({id},S.mailDec[id])).sort((a,b)=>(b.em||"").localeCompare(a.em||"")).slice(0,30);
   const nome={arquivar:"📥 Arquivar",tarefa:"✅ Virou tarefa",caixa:"📌 Mantido na caixa",visto:"✔️ Visto"};
   const resolv=rs.length?`<details style="background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:10px 12px;margin-bottom:8px"><summary style="font-size:12.5px;font-weight:800;color:#64748B;cursor:pointer">✔️ Já resolvidos (${rs.length})</summary><div style="margin-top:6px">${rs.map(r=>`<div style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:11.5px;color:#475569;border-top:1px dashed #F1F5F9"><span style="flex:1;min-width:0;line-height:1.4">${esc(r.assunto||r.id)}<br><span style="color:#94A3B8">${nome[r.acao]||r.acao}${r.status==="feito"?" · feito pelo Claude":(r.acao==="arquivar"||r.acao==="tarefa"?" · aguardando o Claude":"")}</span></span><button onclick="mailDesfazer('${esc(r.id)}')" style="flex-shrink:0;padding:5px 8px;border-radius:9px;border:1.5px solid #CBD5E1;background:#fff;font-size:11px;font-weight:700;color:#334155">↩️ Desfazer</button></div>`).join("")}</div></details>`:"";
-  return`<div style="font-size:11px;font-weight:800;color:#94A3B8;margin:2px 0 6px;letter-spacing:.04em">RELATÓRIO DOS E-MAILS</div>`+R.map((d,i)=>dia(d,i===0)).join("")+resolv+`<div style="height:10px"></div>`;
+  const lidos=R.filter(d=>((S.relLido||{})[d.data]||{}).__em&&!relBlocos(d).blocos.length);
+  const lidosHtml=lidos.length?`<details style="background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:10px 12px;margin-bottom:8px"><summary style="font-size:12.5px;font-weight:800;color:#64748B;cursor:pointer">📖 Relatórios lidos (${lidos.length})</summary>${lidos.map(d=>`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;font-size:12px;color:#475569;border-top:1px dashed #F1F5F9"><span style="flex:1">${fmtBR(d.data)} · lido ${new Date(S.relLido[d.data].__em).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}</span><button onclick="relReabrir('${esc(d.data)}')" style="padding:5px 8px;border-radius:9px;border:1.5px solid #CBD5E1;background:#fff;font-size:11px;font-weight:700;color:#334155">↩️ Reabrir</button></div>`).join("")}</details>`:"";
+  const tudoLido=R.length&&R.every(d=>((S.relLido||{})[d.data]||{}).__em&&!relBlocos(d).blocos.length);
+  return`<div style="font-size:11px;font-weight:800;color:#94A3B8;margin:2px 0 6px;letter-spacing:.04em">RELATÓRIO DOS E-MAILS</div>`+(tudoLido?'<div style="background:#ECFDF5;border:1.5px solid #A7F3D0;border-radius:14px;padding:12px;margin-bottom:10px;font-size:13px;font-weight:700;color:#065F46">✅ Tudo lido. Só aparece o que chegar de novo.</div>':"")+R.map((d,i)=>dia(d,i===0)).join("")+lidosHtml+resolv+`<div style="height:10px"></div>`;
 }
 function renderProps(){
   const el=document.getElementById("view-props");if(!el)return;
