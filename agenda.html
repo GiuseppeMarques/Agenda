@@ -277,7 +277,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.9.2</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.10.0</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
@@ -349,7 +349,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.9.2</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.10.0</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -879,6 +879,15 @@ function mailLote(data,nome){
   pend.forEach(m=>{S.mailDec[m.id]={acao:m.arquivado?"visto":"arquivar",em:new Date().toISOString(),status:"pedido",assunto:m.assunto||""};});
   persist();updateTabs();render();renderProps();if(dentro)mailEnviar();
 }
+function mailLoteDia(data){
+  const d=(S.relatorios||[]).find(x=>x.data===data);if(!d)return;
+  const pend=[];relBlocos(d).blocos.forEach(b=>{if(b.nome==="Precisam de ação")return;b.emails.forEach(m=>{if(!(S.mailDec||{})[m.id])pend.push(m);});});
+  if(!pend.length)return;
+  const dentro=pend.filter(m=>!m.arquivado).length;
+  if(!confirm("Limpar o dia: "+pend.length+" e-mail(s) saem da lista"+(dentro?" ("+dentro+" serão arquivados no Gmail)":"")+". Os que pedem ação ficam. Dá para desfazer em \"Já resolvidos\". Continuar?"))return;
+  pend.forEach(m=>{S.mailDec[m.id]={acao:m.arquivado?"visto":"arquivar",em:new Date().toISOString(),status:"pedido",assunto:m.assunto||""};});
+  persist();updateTabs();render();renderProps();if(dentro)mailEnviar();
+}
 function relHtml(){
   const R=(S.relatorios||[]).slice().sort((a,b)=>(b.data||"").localeCompare(a.data||""));
   if(!R.length)return"";
@@ -888,9 +897,9 @@ function relHtml(){
     let est;
     if(st)est=st.status==="feito"?'<div style="color:#15803D;font-weight:700;margin-top:4px">✅ Voltou para a caixa de entrada</div>':'<div style="color:#B45309;font-weight:700;margin-top:4px">⏳ Pedido enviado: volta na próxima conferência</div>';
     else{const b=[];
-      if(m.arquivado)b.push(bt("↩️ Voltar para a caixa","unarqPedir('"+q+"')"));else b.push(bt("📥 Arquivar","mailDecidir('"+q+"','arquivar')"));
-      b.push(bt("✅ Tarefa","mailDecidir('"+q+"','tarefa')","#15803D"));
-      b.push(m.arquivado?bt("✔️ Visto","mailDecidir('"+q+"','visto')"):bt("📌 Manter","mailDecidir('"+q+"','caixa')"));
+      if(m.arquivado)b.push(bt("✔️ Já vi, sumir","mailDecidir('"+q+"','visto')","#15803D"));else b.push(bt("📥 Arquivar e sumir","mailDecidir('"+q+"','arquivar')","#15803D"));
+      b.push(bt("✅ Tarefa","mailDecidir('"+q+"','tarefa')","#2B6CB0"));
+      b.push(m.arquivado?bt("↩️ Voltar para a caixa","unarqPedir('"+q+"')"):bt("📌 Manter","mailDecidir('"+q+"','caixa')"));
       est='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+b.join("")+'</div>';}
     const ti=(m.cidade?esc(m.cidade)+(m.tipo?" · "+esc(m.tipo):""):esc(m.assunto||m.id));
     const sub=m.cidade?esc(m.assunto||""):"";
@@ -907,7 +916,7 @@ function relHtml(){
     return`<div style="background:#fff;border:1.5px solid ${acao?"#FECACA":"#E2E8F0"};border-radius:14px;padding:11px 12px;margin-bottom:10px">
       <div style="display:flex;align-items:center;gap:8px"><div style="flex:1;font-size:13.5px;font-weight:800;color:#1E293B">${REL_ICO[b.nome]||"📌"} ${esc(b.nome)} ${b.bandeira&&b.nome!=="Troca de comando"?"🚩":""}</div><div style="font-size:11px;color:#64748B;font-weight:700">${cont}</div></div>
       ${cmtHtml}${b.nome==="Troca de comando"?"":resumo}
-      ${(acao||!pend.length)?"":`<div style="margin-top:8px">${bt((naCaixa?"📥 Arquivar todos (":"✔️ Dar visto em todos (")+pend.length+")","mailLote('"+esc(data)+"','"+esc(b.nome)+"')")}</div>`}
+      ${(acao||!pend.length)?"":`<div style="margin-top:8px">${bt((naCaixa?"📥 Arquivar e sumir tudo (":"✔️ Já vi, sumir tudo (")+pend.length+")","mailLote('"+esc(data)+"','"+esc(b.nome)+"')")}</div>`}
       ${pend.length?`<details ${acao?"open":""} style="margin-top:6px"><summary style="font-size:11.5px;font-weight:700;color:#2B6CB0;cursor:pointer">${acao?"Itens":"Ver os "+pend.length+" e-mails"}</summary>${pend.map(mail).join("")}</details>`:""}</div>`;};
   const dia=(d,aberto)=>{
     const rb=relBlocos(d);
@@ -916,7 +925,7 @@ function relHtml(){
     const nPend=rb.blocos.reduce((n,b)=>n+b.emails.filter(m=>!(S.mailDec||{})[m.id]).length,0);
     return`<details ${aberto?"open":""} style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:14px;padding:10px 12px;margin-bottom:10px">
     <summary style="font-size:13px;font-weight:800;color:#1E293B;cursor:pointer">📋 ${fmtBR(d.data)}${d.acao?` · <span style="color:#DC2626">${d.acao} pedem ação</span>`:""}${d.total?` · ${d.total} e-mails`:""} · ${nPend} a ver</summary>
-    <div style="margin-top:10px">${strip}${html||'<div style="font-size:12px;color:#15803D">Tudo decidido neste dia. 👍</div>'}</div></details>`;};
+    <div style="margin-top:10px">${nPend>1?`<button onclick="mailLoteDia('${esc(d.data)}')" style="width:100%;padding:11px;border-radius:12px;border:none;background:#15803D;color:#fff;font-size:13px;font-weight:800;margin-bottom:10px">🧹 Já vi tudo: limpar o dia (menos o que pede ação)</button>`:""}${strip}${html||'<div style="font-size:12px;color:#15803D">Tudo decidido neste dia. 👍</div>'}</div></details>`;};
   const rs=Object.keys(S.mailDec||{}).map(id=>Object.assign({id},S.mailDec[id])).sort((a,b)=>(b.em||"").localeCompare(a.em||"")).slice(0,30);
   const nome={arquivar:"📥 Arquivar",tarefa:"✅ Virou tarefa",caixa:"📌 Mantido na caixa",visto:"✔️ Visto"};
   const resolv=rs.length?`<details style="background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:10px 12px;margin-bottom:8px"><summary style="font-size:12.5px;font-weight:800;color:#64748B;cursor:pointer">✔️ Já resolvidos (${rs.length})</summary><div style="margin-top:6px">${rs.map(r=>`<div style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:11.5px;color:#475569;border-top:1px dashed #F1F5F9"><span style="flex:1;min-width:0;line-height:1.4">${esc(r.assunto||r.id)}<br><span style="color:#94A3B8">${nome[r.acao]||r.acao}${r.status==="feito"?" · feito pelo Claude":(r.acao==="arquivar"||r.acao==="tarefa"?" · aguardando o Claude":"")}</span></span><button onclick="mailDesfazer('${esc(r.id)}')" style="flex-shrink:0;padding:5px 8px;border-radius:9px;border:1.5px solid #CBD5E1;background:#fff;font-size:11px;font-weight:700;color:#334155">↩️ Desfazer</button></div>`).join("")}</div></details>`:"";
