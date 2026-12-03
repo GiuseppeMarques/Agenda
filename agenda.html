@@ -277,7 +277,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.9.0</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.9.1</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
@@ -349,7 +349,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.9.0</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.9.1</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -827,39 +827,50 @@ function mailDesfazer(id){
   if(estavaFeito){unarqPedir(id);}else{renderProps();}
   mailEnviar();
 }
-const REL_ORDEM=["Precisam de ação","Formaturas e solenidades","Cursos e seleções","Promoções e resultados","Compras e atas","Pessoal e movimentações","Boletins","Outros"];
-const REL_ICO={"Precisam de ação":"⚠️","Formaturas e solenidades":"🎖️","Cursos e seleções":"🎓","Promoções e resultados":"📈","Compras e atas":"🛒","Pessoal e movimentações":"👥","Boletins":"📰","Outros":"📌"};
+const REL_ORDEM=["Precisam de ação","Formaturas","Solenidades","Troca de comando","Cursos e seleções","Promoções e resultados","Atas e compras","Pessoal e movimentações","Boletins","Outros"];
+const REL_ICO={"Precisam de ação":"⚠️","Formaturas":"🎓","Solenidades":"🎖️","Troca de comando":"🚩","Cursos e seleções":"📚","Promoções e resultados":"📈","Atas e compras":"🛒","Pessoal e movimentações":"👥","Boletins":"📰","Outros":"📌"};
+function relPorAssunto(a){
+  a=(a||"").toLowerCase();
+  if(/passagem de comando|assun[çc][ãa]o de comando|transmiss[ãa]o de comando|troca de comando|posse do comandante/.test(a))return"Troca de comando";
+  if(/mirim|formatura|guarda-vidas|\bcbc\b|golfinho|comunit[áa]rio/.test(a))return"Formaturas";
+  if(/solenidade|anivers|corrida|anos do cbmsc|cerim[ôo]nia/.test(a))return"Solenidades";
+  if(/curso|cepp|cipeg|\bcii\b|sele[çc][ãa]o|tcc|inscri/.test(a))return"Cursos e seleções";
+  if(/boletim|bcbm|\bbi\b/.test(a))return"Boletins";
+  if(/cincatarina|\birp\b|\bata\b|atas|licita|preg[ãa]o|-dlf|documentos fiscais/.test(a))return"Atas e compras";
+  if(/escala|movimenta|di[áa]ria|avalia[çc][ãa]o|-dp\b|telemedicina/.test(a))return"Pessoal e movimentações";
+  return"";
+}
 function relCat(nome,assunto){
-  const n=(nome||"").toLowerCase(),a=(assunto||"").toLowerCase();
-  if(n==="comandantes"||n==="outros"||!n){
-    if(/mirim|formatura|solenidade|guarda-vidas|cbc|golfinho|anivers|corrida|anos do cbmsc|passagem de comando|assun/.test(a))return"Formaturas e solenidades";
-    if(/curso|cepp|cipeg|\bcii\b|seleção|selecao|tcc|inscri/.test(a))return"Cursos e seleções";
-    if(/boletim|bcbm|\bbi\b/.test(a))return"Boletins";
-    if(/escala|movimenta|diária|diaria|avaliação|avaliacao|-dp\b/.test(a))return"Pessoal e movimentações";
-    if(n==="comandantes")return"Outros";
-  }
-  if(/formatura|solenidade|mirim|bombeiro mirim/.test(n))return"Formaturas e solenidades";
+  const n=(nome||"").toLowerCase();
+  if(/precisam/.test(n))return"Precisam de ação";
+  if(n==="outros"||!n)return relPorAssunto(assunto)||"Outros";
+  if(/troca de comando/.test(n))return"Troca de comando";
+  if(/^(formaturas?|bombeiro mirim)$/.test(n))return"Formaturas";
+  if(/^solenidades?$/.test(n))return"Solenidades";
+  if(/formaturas e solenidades/.test(n))return relPorAssunto(assunto)==="Solenidades"?"Solenidades":(relPorAssunto(assunto)==="Troca de comando"?"Troca de comando":"Formaturas");
   if(/curso/.test(n))return"Cursos e seleções";
   if(/aprovado|promo|resultado/.test(n))return"Promoções e resultados";
-  if(/compra|ata/.test(n))return"Compras e atas";
+  if(/compra|ata|licita/.test(n))return"Atas e compras";
   if(/pessoal|moviment/.test(n))return"Pessoal e movimentações";
   if(/boletim/.test(n))return"Boletins";
-  if(/precisam/.test(n))return"Precisam de ação";
-  return REL_ORDEM.indexOf(nome)>=0?nome:"Outros";
+  if(REL_ORDEM.indexOf(nome)>=0)return nome;
+  return relPorAssunto(assunto)||"Outros";
 }
 function relBlocos(d){
   const L=(d.grupos&&d.grupos.length?d.grupos:[])||[];
   const mapa={};let cmts=(d.comandantes||[]).slice();
+  const get=k=>mapa[k]=mapa[k]||{nome:k,emails:[],bandeira:false,linhas:[]};
   L.forEach(g=>{
-    if(/comandante/i.test(g.categoria||"")&&g.linha&&!(d.comandantes||[]).length){g.linha.replace(/^[^:]*:\s*/,"").split(/\)\s*[,;]\s*|;\s*/).forEach(x=>{x=x.trim().replace(/\.$/,"");if(x)cmts.push(/\(/.test(x)&&!/\)$/.test(x)?x+")":x);});}
+    const eCmd=/comandante/i.test(g.categoria||"");
+    if(eCmd&&g.linha&&!(d.comandantes||[]).length){g.linha.replace(/^[^:]*:\s*/,"").split(/\)\s*[,;]\s*|;\s*/).forEach(x=>{x=x.trim().replace(/\.$/,"");if(x)cmts.push(/\(/.test(x)&&!/\)$/.test(x)?x+")":x);});}
     (g.emails||[]).forEach(m=>{
-      const k=m.arquivado===false&&g.acao?"Precisam de ação":relCat(g.categoria,m.assunto);
-      const b=mapa[k]=mapa[k]||{nome:k,emails:[],bandeira:false,linhas:[]};
-      b.emails.push(m);if(g.bandeira)b.bandeira=true;
-      if(g.linha&&b.linhas.indexOf(g.linha)<0&&!/comandante/i.test(g.categoria||""))b.linhas.push(g.linha);
+      let k=m.arquivado===false&&g.acao?"Precisam de ação":(eCmd?(relPorAssunto(m.assunto)||"Outros"):relCat(g.categoria,m.assunto));
+      const b=get(k);b.emails.push(m);if(g.bandeira)b.bandeira=true;
+      if(g.linha&&!eCmd&&b.linhas.indexOf(g.linha)<0)b.linhas.push(g.linha);
       if(m.cmt&&cmts.indexOf(m.cmt)<0)cmts.push(m.cmt);
     });
   });
+  if(cmts.length){const b=get("Troca de comando");b.bandeira=true;b.cmts=cmts;}
   const blocos=REL_ORDEM.filter(k=>mapa[k]).map(k=>mapa[k]);
   return{blocos:blocos,cmts:cmts};
 }
@@ -890,21 +901,22 @@ function relHtml(){
     const dt=m.evento?`<span style="background:#EEF2FF;color:#3730A3;border-radius:7px;padding:1px 6px;font-size:10.5px;font-weight:800;margin-left:6px">${fd(m.evento)}</span>`:"";
     return`<div style="padding:8px 0;border-top:1px solid #F1F5F9;font-size:12px;color:#334155"><div style="display:flex;align-items:flex-start;gap:8px"><div style="flex:1;min-width:0;line-height:1.4"><b>${ti}</b>${dt}${m.arquivado?' <span style="color:#94A3B8;font-size:10.5px">📥 arquivado</span>':""}${sub?`<div style="color:#64748B;font-size:11px">${sub}</div>`:""}${m.tarefa?`<div style="color:#1E293B;font-size:11.5px;margin-top:2px">👉 ${esc(m.tarefa)}${m.prazo?" · prazo "+fd(m.prazo):""}</div>`:""}</div><a href="https://mail.google.com/mail/u/0/#all/${encodeURIComponent(m.id)}" target="_blank" rel="noopener" style="flex-shrink:0;font-size:11px;font-weight:700;color:#2B6CB0">Abrir</a></div>${est}</div>`;};
   const bloco=(b,data)=>{
-    const pend=b.emails.filter(m=>!(S.mailDec||{})[m.id]);if(!pend.length)return"";
+    const pend=b.emails.filter(m=>!(S.mailDec||{})[m.id]);if(!pend.length&&!(b.cmts&&b.cmts.length))return"";
     const acao=b.nome==="Precisam de ação";
+    const cmtHtml=(b.cmts&&b.cmts.length)?`<div style="margin-top:6px;background:#FFFBEB;border-radius:10px;padding:8px 10px;font-size:11.5px;color:#78350F;line-height:1.5">${b.cmts.map(c=>"🚩 "+esc(c)).join("<br>")}<div style="font-size:10.5px;color:#B45309;margin-top:3px">Já registrados na planilha "Comandantes por quartel".</div></div>`:"";
     const naCaixa=pend.filter(m=>!m.arquivado).length,arq=pend.length-naCaixa;
     pend.sort((x,y)=>(x.evento||"9999").localeCompare(y.evento||"9999"));
     const cont=[naCaixa?naCaixa+" na caixa":"",arq?arq+" arquivado(s)":""].filter(Boolean).join(" · ");
     const resumo=b.linhas.length===1&&b.linhas[0].length>=25&&b.linhas[0].length<=170?`<div style="font-size:11.5px;color:#475569;line-height:1.45;margin-top:3px">${esc(b.linhas[0])}</div>`:"";
     return`<div style="background:#fff;border:1.5px solid ${acao?"#FECACA":"#E2E8F0"};border-radius:14px;padding:11px 12px;margin-bottom:10px">
-      <div style="display:flex;align-items:center;gap:8px"><div style="flex:1;font-size:13.5px;font-weight:800;color:#1E293B">${REL_ICO[b.nome]||"📌"} ${esc(b.nome)} ${b.bandeira?"🚩":""}</div><div style="font-size:11px;color:#64748B;font-weight:700">${cont}</div></div>
-      ${resumo}
-      ${acao?"":`<div style="margin-top:8px">${bt((naCaixa?"📥 Arquivar todos (":"✔️ Dar visto em todos (")+pend.length+")","mailLote('"+esc(data)+"','"+esc(b.nome)+"')")}</div>`}
-      <details ${acao?"open":""} style="margin-top:6px"><summary style="font-size:11.5px;font-weight:700;color:#2B6CB0;cursor:pointer">${acao?"Itens":"Ver os "+pend.length+" e-mails"}</summary>${pend.map(mail).join("")}</details></div>`;};
+      <div style="display:flex;align-items:center;gap:8px"><div style="flex:1;font-size:13.5px;font-weight:800;color:#1E293B">${REL_ICO[b.nome]||"📌"} ${esc(b.nome)} ${b.bandeira&&b.nome!=="Troca de comando"?"🚩":""}</div><div style="font-size:11px;color:#64748B;font-weight:700">${cont}</div></div>
+      ${cmtHtml}${b.nome==="Troca de comando"?"":resumo}
+      ${(acao||!pend.length)?"":`<div style="margin-top:8px">${bt((naCaixa?"📥 Arquivar todos (":"✔️ Dar visto em todos (")+pend.length+")","mailLote('"+esc(data)+"','"+esc(b.nome)+"')")}</div>`}
+      ${pend.length?`<details ${acao?"open":""} style="margin-top:6px"><summary style="font-size:11.5px;font-weight:700;color:#2B6CB0;cursor:pointer">${acao?"Itens":"Ver os "+pend.length+" e-mails"}</summary>${pend.map(mail).join("")}</details>`:""}</div>`;};
   const dia=(d,aberto)=>{
     const rb=relBlocos(d);
     const html=rb.blocos.map(b=>bloco(b,d.data)).join("");
-    const strip=rb.cmts.length?`<div style="background:#FFFBEB;border:1.5px solid #FDE68A;border-radius:14px;padding:10px 12px;margin-bottom:10px"><div style="font-size:12.5px;font-weight:800;color:#92400E">🚩 Mudanças de comandante (${rb.cmts.length})</div>${rb.cmts.map(c=>`<div style="font-size:11.5px;color:#78350F;line-height:1.45;margin-top:4px">${esc(c)}</div>`).join("")}<div style="font-size:10.5px;color:#B45309;margin-top:4px">Já registradas na planilha "Comandantes por quartel".</div></div>`:"";
+    const strip="";
     const nPend=rb.blocos.reduce((n,b)=>n+b.emails.filter(m=>!(S.mailDec||{})[m.id]).length,0);
     return`<details ${aberto?"open":""} style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:14px;padding:10px 12px;margin-bottom:10px">
     <summary style="font-size:13px;font-weight:800;color:#1E293B;cursor:pointer">📋 ${fmtBR(d.data)}${d.acao?` · <span style="color:#DC2626">${d.acao} pedem ação</span>`:""}${d.total?` · ${d.total} e-mails`:""} · ${nPend} a ver</summary>
