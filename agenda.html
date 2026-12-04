@@ -277,7 +277,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.12.0</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.13.0</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
@@ -349,7 +349,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.12.0</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.13.0</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -724,20 +724,23 @@ function propostasPull(manual){
   if(propOcupado)return Promise.resolve();
   propOcupado=true;propMsg="☁️ Buscando propostas…";if(S.view==="props")renderProps();
   return gdSessao().then(function(s){
-    const q=encodeURIComponent("name='"+PROP_ARQ+"' and trashed=false");
+    const q=encodeURIComponent("name contains 'PROPOSTAS_CLAUDE' and trashed=false");
     const baixar=nome=>gdApi("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent("name='"+nome+"' and trashed=false")+"&orderBy=modifiedTime%20desc&pageSize=1&fields=files(id)",s.tok).then(r=>r.json()).then(j=>{const f=(j.files||[])[0];return f?gdApi("https://www.googleapis.com/drive/v3/files/"+f.id+"?alt=media",s.tok).then(r=>r.json()):null;});
     return baixar(REL_ARQ).then(rel=>{if(rel&&Array.isArray(rel.dias)){S.relatorios=rel.dias.slice(0,14);persist();}}).catch(function(){}).then(()=>baixar(UNARQ_OK)).then(ok=>{if(ok&&Array.isArray(ok.ids)){ok.ids.forEach(id=>{if(S.unarq[id])S.unarq[id].status="feito";});persist();}}).catch(function(){}).then(()=>baixar(MDEC_OK)).then(ok=>{if(ok&&Array.isArray(ok.ids)){ok.ids.forEach(id=>{if(S.mailDec[id])S.mailDec[id].status="feito";});persist();}}).catch(function(){}).then(()=>
-    gdApi("https://www.googleapis.com/drive/v3/files?q="+q+"&orderBy=modifiedTime%20desc&pageSize=1&fields=files(id,modifiedTime)",s.tok)).then(r=>r.json()).then(j=>{
-      const f=(j.files||[])[0];
-      if(!f){propMsg="Ainda não há arquivo de propostas no Drive (o Claude ainda não lançou nenhuma).";return;}
-      return gdApi("https://www.googleapis.com/drive/v3/files/"+f.id+"?alt=media",s.tok).then(r=>r.json()).then(d=>{
-        let novas=0;
+    gdApi("https://www.googleapis.com/drive/v3/files?q="+q+"&orderBy=modifiedTime%20desc&pageSize=10&fields=files(id,modifiedTime)",s.tok)).then(r=>r.json()).then(j=>{
+      const todos=(j.files||[]);
+      if(!todos.length){propMsg="Ainda não há arquivo de propostas no Drive (o Claude ainda não lançou nenhuma).";return;}
+      /* lê só os arquivos novos ou alterados desde a última busca (leve: poucos arquivos pequenos) */
+      const ult=S.propModLast||"";
+      const lote=todos.filter(f=>!ult||f.modifiedTime>ult).reverse();
+      let novas=0;
+      return lote.reduce(function(ch,f){return ch.then(function(){return gdApi("https://www.googleapis.com/drive/v3/files/"+f.id+"?alt=media",s.tok).then(r=>r.json()).then(d=>{
         (d.propostas||[]).forEach(p=>{
           if(!p||!p.id||(S.propDec||{})[p.id])return;
           const i=S.propostas.findIndex(x=>x.id===p.id);
           if(i>=0)S.propostas[i]=p;else{S.propostas.push(p);novas++;}
-        });
-        S.propLast=Date.now();persist();
+        });}).catch(function(){});});},Promise.resolve()).then(function(){
+        S.propModLast=todos[0].modifiedTime;S.propLast=Date.now();persist();
         propMsg="☁️ "+(novas?novas+" proposta(s) nova(s)":"Nenhuma proposta nova")+" · "+new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
         return gdGravar(s.tok,s.pasta,PROP_DEC,propDecisoesObj()).catch(function(){});
       });
@@ -760,7 +763,7 @@ const SNAP_ARQ="AGENDA_PARA_CLAUDE.json";
 function agendaSnapshot(){
   const lim=new Date(Date.now()-14*86400000).toISOString().slice(0,10);
   const t=(S.tasks||[]).filter(x=>!x.done||(x.doneDate||"")>=lim).map(x=>({id:x.id,titulo:x.title,prioridade:x.priority,planejada:x.plannedDate||"",hora:x.plannedTime||"",prazo:x.deadline||"",feita:!!x.done,feitaEm:x.doneDate||"",delegado:x.delegate||"",recorrencia:x.recurrence||"",notas:(x.notes||"").slice(0,300)}));
-  return{tipo:"agenda-para-claude",geradoEm:new Date().toISOString(),versao:"2.11.0",tarefas:t};
+  return{tipo:"agenda-para-claude",geradoEm:new Date().toISOString(),versao:"2.13.0",tarefas:t};
 }
 function syncTudo(){
   if(propOcupado||gdOcupado)return;
