@@ -277,7 +277,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.11.1</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.12.0</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
@@ -349,7 +349,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.11.1</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.12.0</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -1516,6 +1516,22 @@ function renderDay(){
 }
 
 // ─── WEEK VIEW ────────────────────────────────────────────────────────────────
+
+// ─── AGRUPAR POR DIA (semana e mês) ───
+const DOW_L=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
+function prioIdx(t){if(t.priority==="inbox"&&!isOverdue(t))return 4;const i=PRIORITIES.findIndex(p=>p.id===effPrio(t).id);return i<0?3:i;}
+function prioAbrev(t){return prioIdx(t)===4?"Cx":effPrio(t).short;}
+function ordenaDia(a,b){return prioIdx(a)-prioIdx(b)||(a.plannedTime||"99").localeCompare(b.plannedTime||"99");}
+function diaTarefas(dstr){return tasksForDate(dstr).filter(t=>S.showDone?true:!t.done).sort(ordenaDia);}
+function diaHtml(dstr,lista){
+  const[y,m,d]=dstr.split("-").map(Number);const dt=new Date(y,m-1,d);const isT=dstr===todayISO();
+  const nome=DOW_L[dt.getDay()]+", "+p2(d)+"/"+p2(m);
+  if(!lista.length)return`<div style="padding:7px 16px;font-size:12px;color:#94A3B8;${isT?"font-weight:800;color:#1E293B;":""}" onclick="selWeekDay('${dstr}')">${nome}${isT?" · hoje":""} · livre</div>`;
+  const cont={};lista.forEach(t=>{const k=prioAbrev(t);cont[k]=(cont[k]||0)+1;});
+  const resumo=Object.keys(cont).map(k=>cont[k]+" "+k).join(" · ");
+  return`<div class="section-group"><div class="section-header" onclick="selWeekDay('${dstr}')" style="${isT?"background:#EEF2FF;border-radius:10px;":""}"><span class="section-label" style="color:#1E293B">${nome}${isT?" · hoje":""}</span><span style="font-size:11px;color:#64748B;margin-left:8px">${resumo}</span><span class="section-count">${lista.length}</span></div>${lista.map(t=>taskRowHtml(t)).join("")}</div>`;
+}
+function setWeekMode(m){S.weekMode=m;try{localStorage.setItem("agd_weekmode",m);}catch{}render();}
 function renderWeek(){
   const wDates=getWeekDates(S.weekOffset);
   const ds=selDS();
@@ -1541,11 +1557,13 @@ function renderWeek(){
   const weekTasks=S.tasks.filter(t=>weekIds.has(t.id)&&(S.showDone?true:!t.done))
     .sort((a,b)=>(a.plannedDate||a.deadline||"").localeCompare(b.plannedDate||b.deadline||""));
 
+  if(S.weekMode===undefined){try{S.weekMode=localStorage.getItem("agd_weekmode")||"dia";}catch{S.weekMode="dia";}}
+  const modoDia=S.weekMode!=="prio";
   const uiWeek=weekTasks.filter(t=>effPrio(t).id==="ui");
   const rest=weekTasks.filter(t=>effPrio(t).id!=="ui");
   const grouped=[{p:PRIORITIES[0],items:uiWeek},...PRIORITIES.slice(1).map(p=>({p,items:rest.filter(t=>effPrio(t).id===p.id)}))].filter(g=>g.items.length>0);
 
-  const tasksHtml=grouped.length===0?`<div class="empty"><p>Nenhuma tarefa para esta semana.</p></div>`:
+  const tasksHtml=modoDia?(weekTasks.length===0?`<div class="empty"><p>Nenhuma tarefa para esta semana.</p></div>`:wDates.map(wd=>{const ds2=dStr(wd);return diaHtml(ds2,diaTarefas(ds2));}).join("")):grouped.length===0?`<div class="empty"><p>Nenhuma tarefa para esta semana.</p></div>`:
     grouped.map(({p,items})=>`<div class="section-group">
       <div class="section-header">
         <span class="section-dot" style="background:${p.color}"></span>
@@ -1559,6 +1577,7 @@ function renderWeek(){
     <div class="section-toolbar">
       <span class="toolbar-title">Tarefas da semana</span>
       <div class="toolbar-actions">
+        <button class="btn-sm" onclick="setWeekMode('${modoDia?"prio":"dia"}')">${modoDia?"Por prioridade":"Por dia"}</button>
         <button class="btn-sm" onclick="S.showDone=!S.showDone;render()">${S.showDone?"Ocultar":"Concluídas"}</button>
       </div>
     </div>
@@ -1582,12 +1601,8 @@ function renderMonth(){
     let cls="day-cell";if(isT)cls+=" today";else if(hasU)cls+=" has-urgent";
     let dots="";
     if(dt.length>0){
-      const colors=[];
-      if(hasU)colors.push("#EF4444");
-      if(hasI)colors.push("#F59E0B");
-      if(hasDeleg)colors.push("#7C3AED");
-      if(!colors.length)colors.push("#10B981");
-      dots=`<span style="position:absolute;bottom:3px;left:50%;transform:translateX(-50%);display:flex;gap:2px">${colors.slice(0,3).map(c=>`<span style="width:4px;height:4px;border-radius:50%;background:${c}"></span>`).join("")}</span>`;
+      const top=dt.slice().sort(ordenaDia)[0];const cor=prioIdx(top)===4?"#64748B":effPrio(top).color;
+      dots=`<span style="position:absolute;bottom:2px;left:0;right:0;text-align:center;font-size:9px;font-weight:800;line-height:1;color:${isT?"#fff":cor}">${dt.length}·${prioAbrev(top)}</span>`;
     }
     cells+=`<div class="${cls}" onclick="clickDay(${d})">${d}${dots}</div>`;
   }
@@ -1596,7 +1611,12 @@ function renderMonth(){
   const mt=S.tasks.filter(t=>t.month===mk);
   const visible=mt.filter(t=>S.showDone?true:!t.done).sort((a,b)=>(a.plannedDate||a.deadline||"").localeCompare(b.plannedDate||b.deadline||""));
   const grouped=PRIORITIES.map(p=>({p,items:visible.filter(t=>effPrio(t).id===p.id)})).filter(g=>g.items.length>0);
-  const tasksHtml=grouped.length===0?`<div class="empty"><p>Nenhuma tarefa para ${MONTHS[S.month]}.</p></div>`:
+  const usados=new Set();let porDia="";
+  for(let d=1;d<=dim;d++){const ds2=`${S.year}-${p2(S.month+1)}-${p2(d)}`;const l=diaTarefas(ds2);if(!l.length)continue;l.forEach(t=>usados.add(t.id));porDia+=diaHtml(ds2,l);}
+  const semData=visible.filter(t=>!usados.has(t.id));
+  if(semData.length)porDia+=`<div class="section-group"><div class="section-header"><span class="section-label" style="color:#1E293B">Sem dia definido</span><span class="section-count">${semData.length}</span></div>${semData.sort(ordenaDia).map(t=>taskRowHtml(t)).join("")}</div>`;
+  const tasksHtml=!porDia?`<div class="empty"><p>Nenhuma tarefa para ${MONTHS[S.month]}.</p></div>`:porDia;
+  const _antigo=grouped.length===0?"":
     grouped.map(({p,items})=>`<div class="section-group">
       <div class="section-header">
         <span class="section-dot" style="background:${p.color}"></span>
