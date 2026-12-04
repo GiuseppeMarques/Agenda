@@ -277,7 +277,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.10.2</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.11.0</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
@@ -349,7 +349,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.10.2</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.11.0</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -755,6 +755,22 @@ function propostasAuto(){
   window._propAbriu=true;
   propostasPull(false);
 }
+
+const SNAP_ARQ="AGENDA_PARA_CLAUDE.json";
+function agendaSnapshot(){
+  const lim=new Date(Date.now()-14*86400000).toISOString().slice(0,10);
+  const t=(S.tasks||[]).filter(x=>!x.done||(x.doneDate||"")>=lim).map(x=>({id:x.id,titulo:x.title,prioridade:x.priority,planejada:x.plannedDate||"",hora:x.plannedTime||"",prazo:x.deadline||"",feita:!!x.done,feitaEm:x.doneDate||"",delegado:x.delegate||"",recorrencia:x.recurrence||"",notas:(x.notes||"").slice(0,300)}));
+  return{tipo:"agenda-para-claude",geradoEm:new Date().toISOString(),versao:"2.11.0",tarefas:t};
+}
+function syncTudo(){
+  if(propOcupado||gdOcupado)return;
+  propMsg="☁️ Sincronizando…";if(S.view==="props")renderProps();
+  return propostasPull(true).then(function(){return agendaDriveSync(false);}).then(function(){
+    return gdSessao().then(function(s){return gdGravar(s.tok,s.pasta,SNAP_ARQ,agendaSnapshot());}).then(function(){
+      propMsg="☁️ Tudo sincronizado · "+new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+" · o Claude já enxerga sua Agenda";
+    });
+  }).catch(function(e){propMsg="⚠️ Não sincronizou ("+e.message+"). A Agenda segue funcionando offline.";}).then(function(){if(S.view==="props")renderProps();});
+}
 function propSetFreq(v){S.propFreq=v;persist();renderProps();}
 function propAprovar(id){
   const p=S.propostas.find(x=>x.id===id);if(!p)return;
@@ -968,11 +984,10 @@ function renderProps(){
   const cfg=`<div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
     <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">📨 Propostas e relatório do Claude</div>
     <div style="font-size:12px;color:#64748B;line-height:1.6;margin-bottom:10px">Tarefas que o Claude encontrou nos e-mails. Nada entra na Agenda sem a sua aprovação. Aprovada, vira missão na Caixa de Entrada com a data escolhida.</div>
-    <button class="save-btn" style="margin:0 0 8px" onclick="propostasPull(true)">☁️ Buscar propostas agora</button>
+    <button class="save-btn" style="margin:0 0 8px" onclick="syncTudo()">☁️ Sincronizar tudo (propostas, Projetos e Agenda para o Claude)</button>
+    <button class="save-btn" style="margin:0 0 8px;background:#fff;color:#1E293B;border:1.5px solid #E2E8F0" onclick="propostasPull(true)">Só buscar propostas</button>
     <div style="font-size:11.5px;font-weight:600;color:#2B6CB0;margin-bottom:10px">${esc(propMsg)}</div>
-    <div style="font-size:11px;font-weight:700;color:#64748B;margin-bottom:4px">Atualização automática</div>
-    <select onchange="propSetFreq(this.value)" style="width:100%;padding:10px;border:1.5px solid #E2E8F0;border-radius:12px;font-size:13px">${PROP_FREQS.map(f=>`<option value="${f[0]}"${(S.propFreq||"abrir")===f[0]?" selected":""}>${f[1]}</option>`).join("")}</select>
-    <div style="font-size:10.5px;color:#94A3B8;margin-top:6px;line-height:1.5">A Agenda só consegue buscar sozinha enquanto estiver aberta. O Claude lê os e-mails nos horários da tarefa agendada dele.</div>
+    <div style="font-size:10.5px;color:#94A3B8;margin-top:6px;line-height:1.5">A sincronização só acontece quando você toca no botão. Sem internet, a Agenda funciona normalmente com o que já está no aparelho.</div>
   </div>`;
   el.querySelectorAll("details[data-k]").forEach(x=>{DETS[x.dataset.k]=x.open;});
   el.innerHTML=status+`${relHtml()}
@@ -2335,13 +2350,12 @@ function scheduleReview(){
 
 // ─── INIT ─────────────────────────────────────────────────────────────────────
 document.addEventListener("visibilitychange",()=>{
-  if(!document.hidden){try{if(syncProjectsBridge()>0)render();}catch{} try{agendaDriveSync(false);}catch{} try{propostasAuto();}catch{}}
+  if(!document.hidden){try{if(syncProjectsBridge()>0)render();}catch{} }
 });
 try{
   loadState();
   syncProjectsBridge();
-  try{agendaDriveSync(false);}catch{}
-  try{propostasAuto();setInterval(propostasAuto,300000);updateTabs();}catch{}
+  try{updateTabs();}catch{}
   if(S.notifOk)scheduleReview();
   render();
 }catch(err){
