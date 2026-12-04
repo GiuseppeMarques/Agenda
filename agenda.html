@@ -277,7 +277,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.11.0</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.11.1</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
@@ -349,7 +349,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.11.0</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.11.1</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -775,12 +775,14 @@ function propSetFreq(v){S.propFreq=v;persist();renderProps();}
 function propAprovar(id){
   const p=S.propostas.find(x=>x.id===id);if(!p)return;
   const inp=document.getElementById("pdate-"+id);const data=inp?inp.value:"";
-  const task={id:Date.now()+Math.floor(Math.random()*1000),title:p.titulo||"(sem título)",priority:"inbox",
-    plannedDate:data||"",plannedTime:"",deadline:p.prazoOficial||"",deadlineTime:"",month:selMK(),done:false,doneDate:"",
+  const hi=document.getElementById("ptime-"+id),pi=document.getElementById("pprio-"+id);
+  const hora=hi?hi.value:"",prio=(pi&&pi.value)||"inbox";
+  const task={id:Date.now()+Math.floor(Math.random()*1000),title:p.titulo||"(sem título)",priority:prio,
+    plannedDate:data||"",plannedTime:hora||"",deadline:p.prazoOficial||"",deadlineTime:"",month:selMK(),done:false,doneDate:"",
     notes:"E-mail: "+((p.origem&&p.origem.de)||"")+" · "+((p.origem&&p.origem.assunto)||"")+((p.origem&&p.origem.data)?" ("+p.origem.data+")":"")+(p.resumo?"\n"+p.resumo:""),
     delegate:"",recurrence:"",recurrenceCount:0,personIds:[]};
   S.tasks=[...S.tasks,task];
-  S.propDec[id]={decisao:"aprovada",dataEscolhida:data||"",titulo:p.titulo||"",taskId:task.id,em:new Date().toISOString()};
+  S.propDec[id]={decisao:"aprovada",dataEscolhida:data||"",prioridade:prio,titulo:p.titulo||"",taskId:task.id,em:new Date().toISOString()};
   persist();updateTabs();renderProps();propEnviarDecisoes();
 }
 function propRecusar(id){
@@ -975,7 +977,11 @@ function renderProps(){
     ${p.resumo?`<div style="font-size:12px;color:#334155;line-height:1.5;margin-bottom:8px">${esc(p.resumo)}</div>`:""}
     <div style="font-size:12px;color:#334155;margin-bottom:8px">Prazo oficial: <b>${p.prazoOficial?fmtBR(p.prazoOficial):"não informado"}</b></div>
     <div style="font-size:11px;font-weight:700;color:#64748B;margin-bottom:4px">Data para resolver (sugerida pelo Claude, editável)</div>
-    <input type="date" id="pdate-${esc(p.id)}" value="${esc(p.dataSugerida||"")}" style="width:100%;padding:10px;border:1.5px solid #E2E8F0;border-radius:12px;font-size:14px;margin-bottom:10px"/>
+    <input type="date" id="pdate-${esc(p.id)}" value="${esc(p.dataSugerida||"")}" style="width:100%;padding:10px;border:1.5px solid #E2E8F0;border-radius:12px;font-size:14px;margin-bottom:8px"/>
+    <div style="display:flex;gap:8px;margin-bottom:10px">
+      <div style="flex:1"><div style="font-size:11px;font-weight:700;color:#64748B;margin-bottom:4px">Horário (opcional)</div><input type="time" id="ptime-${esc(p.id)}" value="${esc(p.horaSugerida||(String(p.titulo||"").match(/^(\d{2}:\d{2})/)||[""])[0])}" style="width:100%;padding:10px;border:1.5px solid #E2E8F0;border-radius:12px;font-size:14px"/></div>
+      <div style="flex:1.4"><div style="font-size:11px;font-weight:700;color:#64748B;margin-bottom:4px">Classificar agora</div><select id="pprio-${esc(p.id)}" style="width:100%;padding:11px 8px;border:1.5px solid #E2E8F0;border-radius:12px;font-size:13px"><option value="inbox">Ainda não sei (vai para a Caixa)</option><option value="ui">🔴 Fazer agora (urgente e importante)</option><option value="iu">🟡 Planejar (importante)</option><option value="uni">🟢 Delegar (urgente, não importante)</option><option value="nn">⚪ Adiar ou eliminar</option></select></div>
+    </div>
     <div style="display:flex;gap:8px">
       <button class="save-btn" style="margin:0;flex:2" onclick="propAprovar('${esc(p.id)}')">✅ Aprovar</button>
       <button class="save-btn" style="margin:0;flex:1;background:#fff;color:#B91C1C;border:1.5px solid #FECACA" onclick="propRecusar('${esc(p.id)}')">Recusar</button>
