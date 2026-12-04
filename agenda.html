@@ -277,7 +277,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.13.1</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.14.0</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
@@ -349,7 +349,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.13.1</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.14.0</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -1275,40 +1275,57 @@ function updateNavTitle(){
 }
 
 
-// ─── REMANEJAR DIA (trocar ou mover toda a programação entre dois dias) ───────
-let _rmA="",_rmB="",_rmModo="trocar";
+// ─── REMANEJAR DIA (trocar ou mover tarefas escolhidas entre dois dias) ───────
+let _rmA="",_rmB="",_rmModo="trocar",_rmXA=new Set(),_rmXB=new Set();
+// _rmXA/_rmXB guardam os ids DESMARCADOS (por padrão tudo vem marcado)
 function rmTarefas(ds){return tasksForDate(ds).filter(t=>!t.done);}
 function abrirRemanejar(ds){
-  _rmA=ds;_rmB=addInterval(ds,"daily",1);_rmModo="trocar";
+  _rmA=ds;_rmB=addInterval(ds,"daily",1);_rmModo="trocar";_rmXA=new Set();_rmXB=new Set();
   let m=document.getElementById("mo-remanejar");
   if(!m){m=document.createElement("div");m.id="mo-remanejar";m.style.cssText="position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:9999;display:flex;align-items:flex-end;justify-content:center";document.body.appendChild(m);}
   m.style.display="flex";renderRemanejar();
 }
 function fecharRemanejar(){const m=document.getElementById("mo-remanejar");if(m)m.style.display="none";}
-function rmSet(k,v){if(k==="a")_rmA=v;else if(k==="b")_rmB=v;else _rmModo=v;renderRemanejar();}
+function rmSet(k,v){if(k==="a"){_rmA=v;_rmXA=new Set();}else if(k==="b"){_rmB=v;_rmXB=new Set();}else _rmModo=v;renderRemanejar();}
+function rmTog(lado,id){const X=lado==="a"?_rmXA:_rmXB;if(X.has(id))X.delete(id);else X.add(id);renderRemanejar();}
+function rmTodas(lado,marcar){const X=lado==="a"?_rmXA:_rmXB;X.clear();if(!marcar)rmTarefas(lado==="a"?_rmA:_rmB).forEach(t=>X.add(t.id));renderRemanejar();}
 function rmDia(ds){if(!ds)return"—";const[y,m,d]=ds.split("-").map(Number);const w=["domingo","segunda","terça","quarta","quinta","sexta","sábado"][new Date(y,m-1,d).getDay()];return`${w}, ${p2(d)}/${p2(m)}`;}
 function rmCalc(){
-  const ta=rmTarefas(_rmA),tb=_rmModo==="trocar"?rmTarefas(_rmB):[];
+  const ta=rmTarefas(_rmA).filter(t=>!_rmXA.has(t.id));
+  const tb=_rmModo==="trocar"?rmTarefas(_rmB).filter(t=>!_rmXB.has(t.id)):[];
   const mover=[...ta.map(t=>({t,para:_rmB})),...tb.map(t=>({t,para:_rmA}))];
   const aviso=mover.filter(x=>x.t.deadline&&x.para>x.t.deadline).length;
   return{ta,tb,mover,aviso};
+}
+function rmLista(lado){
+  const ds=lado==="a"?_rmA:_rmB,X=lado==="a"?_rmXA:_rmXB,l=rmTarefas(ds);
+  if(!ds)return"";
+  if(!l.length)return`<div style="font-size:12px;color:#94A3B8;padding:6px 2px 10px">Nenhuma tarefa a fazer neste dia.</div>`;
+  const marc=l.filter(t=>!X.has(t.id)).length;
+  return`<div style="border:1.5px solid #E2E8F0;border-radius:12px;margin-bottom:12px;overflow:hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:#F8FAFC;font-size:11.5px;color:#64748B"><span>${marc} de ${l.length} marcada(s)</span><span><a href="#" onclick="rmTodas('${lado}',true);return false" style="color:#2B6CB0;font-weight:700">todas</a> · <a href="#" onclick="rmTodas('${lado}',false);return false" style="color:#2B6CB0;font-weight:700">nenhuma</a></span></div>
+    ${l.map(t=>`<label style="display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-top:1px solid #F1F5F9;font-size:13px;color:#1E293B"><input type="checkbox" ${X.has(t.id)?"":"checked"} onchange="rmTog('${lado}',${JSON.stringify(t.id)})" style="margin-top:3px;width:17px;height:17px;flex:none"/><span>${t.plannedTime?`<b>${esc(t.plannedTime)}</b> `:""}${esc(t.title||"")}${t.deadline?` <span style="color:#B45309;font-size:11px">(prazo ${t.deadline.slice(8,10)}/${t.deadline.slice(5,7)})</span>`:""}</span></label>`).join("")}
+  </div>`;
 }
 function renderRemanejar(){
   const m=document.getElementById("mo-remanejar");if(!m)return;
   const c=rmCalc();const igual=_rmA===_rmB||!_rmA||!_rmB;
   const op=(v,txt)=>`<button onclick="rmSet('modo','${v}')" style="flex:1;padding:10px 6px;border-radius:12px;font-size:12.5px;font-weight:700;border:1.5px solid ${_rmModo===v?"#2B6CB0":"#E2E8F0"};background:${_rmModo===v?"#EBF4FF":"#fff"};color:${_rmModo===v?"#2B6CB0":"#64748B"}">${txt}</button>`;
+  const totB=rmTarefas(_rmB).length;
   m.innerHTML=`<div style="background:#fff;width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:18px 18px 26px;max-height:90vh;overflow:auto">
     <div style="font-size:16px;font-weight:800;color:#1E293B;margin-bottom:12px">🔁 Remanejar dias</div>
-    <div style="display:flex;gap:8px;margin-bottom:12px">${op("trocar","⇄ Trocar os dois dias")}${op("mover","→ Mover tudo de um para o outro")}</div>
-    <div style="font-size:11px;font-weight:700;color:#64748B;margin-bottom:4px">${_rmModo==="trocar"?"Dia 1":"Tirar as tarefas deste dia"}</div>
+    <div style="display:flex;gap:8px;margin-bottom:12px">${op("trocar","⇄ Trocar entre os dois dias")}${op("mover","→ Mover de um para o outro")}</div>
+    <div style="font-size:11px;font-weight:700;color:#64748B;margin-bottom:4px">${_rmModo==="trocar"?"Dia 1":"Tirar tarefas deste dia"}</div>
     <input type="date" value="${_rmA}" onchange="rmSet('a',this.value)" style="width:100%;padding:10px;border:1.5px solid #E2E8F0;border-radius:12px;font-size:14px;margin-bottom:2px"/>
-    <div style="font-size:11px;color:#94A3B8;margin-bottom:10px">${rmDia(_rmA)} · ${c.ta.length} tarefa(s) a fazer</div>
+    <div style="font-size:11px;color:#94A3B8;margin-bottom:6px">${rmDia(_rmA)}. Marque as que vão mudar:</div>
+    ${rmLista("a")}
     <div style="font-size:11px;font-weight:700;color:#64748B;margin-bottom:4px">${_rmModo==="trocar"?"Dia 2":"Passar para este dia"}</div>
     <input type="date" value="${_rmB}" onchange="rmSet('b',this.value)" style="width:100%;padding:10px;border:1.5px solid #E2E8F0;border-radius:12px;font-size:14px;margin-bottom:2px"/>
-    <div style="font-size:11px;color:#94A3B8;margin-bottom:12px">${rmDia(_rmB)} · ${rmTarefas(_rmB).length} tarefa(s) a fazer</div>
+    <div style="font-size:11px;color:#94A3B8;margin-bottom:${_rmModo==="trocar"?6:12}px">${rmDia(_rmB)} · ${totB} tarefa(s) a fazer${_rmModo==="trocar"?". Marque as que vão mudar:":""}</div>
+    ${_rmModo==="trocar"?rmLista("b"):""}
     <div style="background:#F8FAFC;border-radius:12px;padding:10px 12px;font-size:12px;color:#334155;line-height:1.6;margin-bottom:12px">
-      ${_rmModo==="trocar"?`As ${c.ta.length} tarefa(s) de ${rmDia(_rmA)} vão para ${rmDia(_rmB)}, e as ${c.tb.length} de ${rmDia(_rmB)} vão para ${rmDia(_rmA)}.`:`As ${c.ta.length} tarefa(s) de ${rmDia(_rmA)} vão para ${rmDia(_rmB)}, que fica com ${c.ta.length+rmTarefas(_rmB).length} no total.`}
-      Os horários são mantidos. Tarefas já concluídas não mudam.
+      ${_rmModo==="trocar"?`${c.ta.length} tarefa(s) de ${rmDia(_rmA)} vão para ${rmDia(_rmB)}, e ${c.tb.length} de ${rmDia(_rmB)} vão para ${rmDia(_rmA)}.`:`${c.ta.length} tarefa(s) de ${rmDia(_rmA)} vão para ${rmDia(_rmB)}, que fica com ${c.ta.length+totB} no total.`}
+      As não marcadas ficam onde estão. Os horários são mantidos. Tarefas já concluídas não mudam.
       ${c.aviso?`<br><b style="color:#B45309">⚠️ ${c.aviso} tarefa(s) ficariam depois do prazo final.</b>`:""}
     </div>
     <div style="display:flex;gap:8px"><button class="save-btn" style="margin:0;flex:2" ${igual||!c.mover.length?"disabled style='margin:0;flex:2;opacity:.5'":""} onclick="confirmarRemanejo()">Confirmar</button>
