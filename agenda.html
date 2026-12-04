@@ -277,7 +277,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.13.0</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.13.1</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
@@ -349,7 +349,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.13.0</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.13.1</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -1525,7 +1525,16 @@ const DOW_L=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
 function prioIdx(t){if(t.priority==="inbox"&&!isOverdue(t))return 4;const i=PRIORITIES.findIndex(p=>p.id===effPrio(t).id);return i<0?3:i;}
 function prioAbrev(t){return prioIdx(t)===4?"Cx":effPrio(t).short;}
 function ordenaDia(a,b){return prioIdx(a)-prioIdx(b)||(a.plannedTime||"99").localeCompare(b.plannedTime||"99");}
-function diaTarefas(dstr){return tasksForDate(dstr).filter(t=>S.showDone?true:!t.done).sort(ordenaDia);}
+function diaBase(ds){
+  const hoje=todayISO();
+  return S.tasks.filter(t=>{
+    if(t.done)return t.plannedDate===ds||t.deadline===ds||t.doneDate===ds;
+    if(t.plannedDate===ds||t.deadline===ds)return true;
+    // pendente atrasada aparece uma vez só, no dia de hoje (não em todos os dias anteriores)
+    return ds===hoje&&isPendingCarriedOn(t,ds)&&!(t.plannedDate>=hoje||t.deadline>=hoje);
+  });
+}
+function diaTarefas(dstr){return diaBase(dstr).filter(t=>S.showDone?true:!t.done).sort(ordenaDia);}
 function diaHtml(dstr,lista){
   const[y,m,d]=dstr.split("-").map(Number);const dt=new Date(y,m-1,d);const isT=dstr===todayISO();
   const nome=DOW_L[dt.getDay()]+", "+p2(d)+"/"+p2(m);
@@ -1540,7 +1549,7 @@ function renderWeek(){
   const ds=selDS();
   const strip=wDates.map(d=>{
     const dstr=dStr(d);const isT=dstr===todayISO();const isSel=dstr===ds;
-    const dt=tasksForDate(dstr).filter(t=>!t.done);
+    const dt=diaBase(dstr).filter(t=>!t.done);
     let dotColor="";
     if(dt.length){
       if(dt.some(t=>effPrio(t).id==="ui"))dotColor="#EF4444";
@@ -1556,7 +1565,7 @@ function renderWeek(){
   }).join("");
 
   const weekIds=new Set();
-  wDates.forEach(wd=>tasksForDate(dStr(wd)).forEach(t=>weekIds.add(t.id)));
+  wDates.forEach(wd=>diaBase(dStr(wd)).forEach(t=>weekIds.add(t.id)));
   const weekTasks=S.tasks.filter(t=>weekIds.has(t.id)&&(S.showDone?true:!t.done))
     .sort((a,b)=>(a.plannedDate||a.deadline||"").localeCompare(b.plannedDate||b.deadline||""));
 
@@ -1596,7 +1605,7 @@ function renderMonth(){
   let cells=Array(firstDay).fill("<div></div>").join("");
   for(let d=1;d<=dim;d++){
     const dstr=`${S.year}-${p2(S.month+1)}-${p2(d)}`;
-    const dt=tasksForDate(dstr).filter(t=>!t.done);
+    const dt=diaBase(dstr).filter(t=>!t.done);
     const isT=tod.getFullYear()===S.year&&tod.getMonth()===S.month&&tod.getDate()===d;
     const hasU=dt.some(t=>effPrio(t).id==="ui");
     const hasI=dt.some(t=>effPrio(t).id==="iu");
