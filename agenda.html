@@ -277,7 +277,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.14.0</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.14.1</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
@@ -349,7 +349,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.14.0</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.14.1</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -1365,17 +1365,25 @@ function renderDay(){
     </button>`).join("")}
   </div>`;
 
-  // ── Próximos Prazos ──
+  // ── Próximos compromissos e prazos (data planejada OU prazo final) ──
   const todayS=todayISO();
-  const upcoming=S.tasks.filter(t=>!t.done&&t.deadline&&t.deadline>=todayS)
-    .sort((a,b)=>a.deadline.localeCompare(b.deadline)).slice(0,4);
+  const proxEv=t=>{
+    const c=[];
+    if(t.plannedDate&&t.plannedDate>=todayS)c.push({d:t.plannedDate,h:t.plannedTime||"",tipo:"plan"});
+    if(t.deadline&&t.deadline>=todayS)c.push({d:t.deadline,h:t.deadlineTime||"",tipo:"prazo"});
+    c.sort((x,y)=>(x.d+(x.h||"99:99")).localeCompare(y.d+(y.h||"99:99")));
+    return c[0]||null;
+  };
+  const upcoming=S.tasks.filter(t=>!t.done).map(t=>({t,ev:proxEv(t)})).filter(x=>x.ev)
+    .sort((a,b)=>(a.ev.d+(a.ev.h||"99:99")).localeCompare(b.ev.d+(b.ev.h||"99:99"))).slice(0,5);
   const prazosHtml=upcoming.length?`<div style="margin:14px 16px 0;background:#fff;border:1px solid #E2E8F0;border-radius:16px;overflow:hidden">
-    <div style="padding:10px 14px 8px;font-size:11px;font-weight:800;color:#64748B;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid #F1F5F9">Próximos Prazos</div>
-    ${upcoming.map(t=>{
-      const label=t.deadline===todayS?"Hoje":t.deadline===addInterval(todayS,"daily",1)?"Amanhã":fmtDate(t.deadline);
-      const isToday=t.deadline===todayS;
+    <div style="padding:10px 14px 8px;font-size:11px;font-weight:800;color:#64748B;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid #F1F5F9">Próximos compromissos e prazos</div>
+    ${upcoming.map(({t,ev})=>{
+      const dia=ev.d===todayS?"Hoje":ev.d===addInterval(todayS,"daily",1)?"Amanhã":fmtDate(ev.d);
+      const label=dia+(ev.h?" "+ev.h:"");
+      const isToday=ev.d===todayS;
       return`<div onclick="editTask(${t.id})" style="display:flex;align-items:center;justify-content:space-between;padding:9px 14px;border-bottom:1px solid #F8FAFC;cursor:pointer">
-        <span style="font-size:12.5px;color:#1E293B;font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.title)}</span>
+        <span style="font-size:12.5px;color:#1E293B;font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${ev.tipo==="prazo"?"⏳ ":""}${esc(t.title)}</span>
         <span style="font-size:11px;font-weight:700;color:${isToday?"#EF4444":"#94A3B8"};flex-shrink:0;margin-left:8px">${label}</span>
       </div>`;
     }).join("")}
