@@ -288,7 +288,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.18.0</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.18.1</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
@@ -360,7 +360,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.18.0</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.18.1</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -471,6 +471,7 @@ textarea{resize:none;}
       </div>
       <div class="field"><label>Observações</label><textarea id="t-notes" rows="2" placeholder="Detalhes adicionais…"></textarea></div>
       <button class="save-btn" onclick="saveTask()">Salvar tarefa</button>
+      <button id="ms-open-btn" style="display:none;width:100%;padding:11px;border-radius:14px;border:1.5px solid #C4B5FD;color:#7C3AED;font-size:13px;font-weight:700;background:#FAF5FF;margin-top:8px"></button>
       <button id="delete-task-btn" onclick="deleteTaskFromModal()" style="display:none;width:100%;padding:11px;border-radius:14px;border:1.5px solid #FECACA;color:#EF4444;font-size:13px;font-weight:700;background:transparent;margin-top:8px">🗑️ Excluir tarefa</button>
     </div>
   </div>
@@ -1562,6 +1563,14 @@ function msSalvarObs(mid,eid){
   const fe=document.getElementById("ms-ofe").checked;if(fe!==!!e.feita){e.feita=fe;e.feitaEm=fe?todayISO():"";}
   persist();msFechar();render();
 }
+function msDaTarefa(t){return t&&t.missaoId?msLista().find(m=>m.id===t.missaoId):null;}
+function msChip(t){const m=msDaTarefa(t);if(!m)return"";const[f,n]=msProg(m);
+  return`<div onclick="event.stopPropagation();msAbrir(${m.id})" style="display:inline-block;margin-top:5px;padding:3px 9px;border-radius:999px;background:#F3E8FF;color:#7C3AED;font-size:11px;font-weight:800;cursor:pointer">📋 Checklist ${f} de ${n} ›</div>`;}
+function msAbrir(mid){
+  const tm=document.getElementById("task-modal");if(tm)tm.style.display="none";
+  _msBloco=true;_msAbertas.add(mid);if(S.view!=="day"){S.view="day";}render();
+  setTimeout(()=>{const el=document.getElementById("ms-card-"+mid);if(el)el.scrollIntoView({behavior:"smooth",block:"start"});},80);
+}
 function msRemoverEtapa(mid,eid){
   const m=msLista().find(x=>x.id===mid);if(!m)return;
   if(!confirm("Remover esta etapa da missão? A tarefa ligada, se houver, continua na Agenda."))return;
@@ -1621,7 +1630,7 @@ function msCartao(m){
       ${e.dono==="outro"&&!feita?`<button onclick="msEtapaModal(${m.id},${e.id})" style="font-size:11px;font-weight:700;color:#2B6CB0;flex:none">▶ minha vez</button>`:""}
       <button onclick="msRemoverEtapa(${m.id},${e.id})" style="font-size:12px;color:#CBD5E1;flex:none">✕</button></div>`;
   }).join("");
-  return`<div style="border:1.5px solid #C4B5FD;border-radius:14px;background:#fff;margin-bottom:8px;overflow:hidden">${cab}
+  return`<div id="ms-card-${m.id}" style="border:1.5px solid #C4B5FD;border-radius:14px;background:#fff;margin-bottom:8px;overflow:hidden">${cab}
     ${m.origem||m.prazo?`<div style="padding:0 12px 6px 32px;font-size:10.5px;color:#94A3B8">${m.origem?esc(m.origem):""}${m.origem&&m.prazo?" · ":""}${m.prazo?"prazo "+fmtDate(m.prazo):""}</div>`:""}
     ${linhas||`<div style="padding:8px 12px;border-top:1px solid #F3E8FF;font-size:12px;color:#94A3B8">Sem etapas ainda.</div>`}
     <div style="display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px;border-top:1px solid #F3E8FF;background:#FAF5FF">
@@ -1746,7 +1755,7 @@ function renderDay(){
         <div class="tl-card ${cardCls}" style="margin-bottom:0" onclick="editTask(${t.id})">
           <div class="tl-card-top">
             <div class="tl-check ${t.done?"done":""}" onclick="event.stopPropagation();toggleTask(${t.id})"></div>
-            <div class="tl-title ${t.done?"done":""}" style="flex:1">${esc(t.title)}</div>
+            <div class="tl-title ${t.done?"done":""}" style="flex:1">${esc(t.title)}${msChip(t)}</div>
             <span class="tl-badge" style="background:${p.color}22;color:${p.color}">${p.short}</span>
           </div>
           ${dBadge||deadlineMeta||t.notes||delegBadge||carryBadge||peopleBadge?`<div class="tl-meta">
@@ -2293,6 +2302,7 @@ function openTaskModal(task=null){
   renderPeopleChips();
   document.getElementById("done-field").style.display=task?"block":"none";
   document.getElementById("delete-task-btn").style.display=task?"block":"none";
+  {const mb=document.getElementById("ms-open-btn"),mm=msDaTarefa(task);if(mb){mb.style.display=mm?"block":"none";if(mm){const[f,n]=msProg(mm);mb.textContent="📋 Abrir checklist da missão ("+f+" de "+n+")";mb.onclick=()=>msAbrir(mm.id);}}}
   const db=document.getElementById("done-btn");const dd=document.getElementById("t-done-date");
   db.className="done-btn"+(S.formDone?" done":"");
   db.textContent=S.formDone?"✓ Concluída":"Marcar como concluída";
