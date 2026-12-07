@@ -277,7 +277,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.15.0</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.15.1</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
@@ -349,7 +349,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.15.0</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.15.1</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -1135,6 +1135,20 @@ function deadlineBadge(t,ds){
 function tasksForDate(ds){
   return S.tasks.filter(t=>t.done?(t.plannedDate===ds||t.deadline===ds||t.doneDate===ds):isPendingCarriedOn(t,ds));
 }
+function uiOrdem(a,b){
+  const ao=a.ord==null?1e9:a.ord,bo=b.ord==null?1e9:b.ord;
+  if(ao!==bo)return ao-bo;
+  return (a.plannedTime||"").localeCompare(b.plannedTime||"");
+}
+function uiMover(id,dir){
+  const ds=selDS();
+  const arr=tasksForDate(ds).filter(t=>effPrio(t).id==="ui").sort(uiOrdem);
+  const i=arr.findIndex(t=>t.id===id),j=i+dir;
+  if(i<0||j<0||j>=arr.length)return;
+  const tmp=arr[i];arr[i]=arr[j];arr[j]=tmp;
+  arr.forEach((t,k)=>{const r=S.tasks.find(x=>x.id===t.id);if(r)r.ord=k;});
+  persist();render();
+}
 function uiTasksForDate(ds){
   return tasksForDate(ds).filter(t=>effPrio(t).id==="ui"&&!t.done);
 }
@@ -1511,7 +1525,7 @@ function renderDay(){
   const jn=S.journal[ds]||{opportunities:"",g1:"",g2:"",g3:""};
   const princ=getPrinc(S.princDay[ds]);
   const allDay=tasksForDate(ds).filter(t=>S.showDone?true:!t.done);
-  const uiTasks=tasksForDate(ds).filter(t=>effPrio(t).id==="ui").sort((a,b)=>(a.plannedTime||"").localeCompare(b.plannedTime||""));
+  const uiTasks=tasksForDate(ds).filter(t=>effPrio(t).id==="ui").sort(uiOrdem);
   const uiCount=uiTasks.filter(t=>!t.done).length;
 
   // ── Resumo por quadrante (visão rápida — "o que preciso fazer agora?") ──
@@ -1559,7 +1573,9 @@ function renderDay(){
         if(t){
           return`<div onclick="editTask(${t.id})" style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:${t.done?"#F8FAFC":"#FEF2F2"};cursor:pointer">
             <span style="width:20px;height:20px;border-radius:6px;background:${t.done?"#94A3B8":"#EF4444"};color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0">${letter}</span>
-            <span style="font-size:12.5px;font-weight:600;color:${t.done?"#94A3B8":"#1E293B"};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${t.done?"text-decoration:line-through":""}">${esc(t.title)}</span>
+            <span style="flex:1;min-width:0;font-size:12.5px;font-weight:600;color:${t.done?"#94A3B8":"#1E293B"};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${t.done?"text-decoration:line-through":""}">${esc(t.title)}</span>
+            <button onclick="event.stopPropagation();uiMover(${t.id},-1)" ${i===0?"disabled":""} style="flex:none;width:28px;height:28px;border-radius:8px;border:1px solid #E2E8F0;background:#fff;font-size:12px;color:${i===0?"#E2E8F0":"#64748B"}">▲</button>
+            <button onclick="event.stopPropagation();uiMover(${t.id},1)" ${i>=uiTasks.length-1?"disabled":""} style="flex:none;width:28px;height:28px;border-radius:8px;border:1px solid #E2E8F0;background:#fff;font-size:12px;color:${i>=uiTasks.length-1?"#E2E8F0":"#64748B"}">▼</button>
           </div>`;
         }
         return`<div onclick="openTaskModalUI('${ds}')" style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;border:1.5px dashed #E2E8F0;cursor:pointer">
