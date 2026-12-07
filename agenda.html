@@ -58,6 +58,17 @@ textarea{resize:none;}
 
 #app{display:flex;flex-direction:column;height:100dvh;overflow:hidden;}
 #topbar{flex-shrink:0;background:#fff;border-bottom:1px solid #E2E8F0;z-index:40;}
+@media (min-width:1000px){
+  body{max-width:1280px;}
+  .dia-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:0 24px;align-items:start;padding:0 16px}
+  .dia-b{grid-column:1;grid-row:1}
+  .dia-a{grid-column:2;grid-row:1}
+  .modal-sheet{max-width:560px;border-radius:24px;margin:auto}
+  .modal-overlay{align-items:center!important}
+  #mo-ms>div,#mo-remanejar>div{border-radius:22px!important;margin:auto}
+  #mo-ms,#mo-remanejar{align-items:center!important}
+  .fab{right:max(20px,calc((100vw - 1280px)/2 + 20px))}
+}
 #content{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:100px;}
 #view-loans,#view-backup,#view-review,#view-props{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:160px !important;}
 
@@ -277,7 +288,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.16.0</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.17.0</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
@@ -349,7 +360,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.16.0</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.17.0</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -1745,11 +1756,15 @@ function renderDay(){
       <div style="font-size:11px;font-weight:700;color:#94A3B8;text-transform:uppercase;letter-spacing:.07em">${DAYS_F[new Date(S.year,S.month,S.day).getDay()]}</div>
       <div style="font-size:24px;font-weight:900;color:#1E293B;margin-top:1px">${S.day} de ${MONTHS[S.month]}</div>
     </div>
+    <div class="dia-grid">
+    <div class="dia-a">
     ${notifBanner}
     ${inboxBanner}
     ${quadStrip}
     ${prazosHtml}
     ${missoesHtml()}
+    </div>
+    <div class="dia-b">
     ${abcStrip}
 
     <!-- Timeline -->
@@ -1783,6 +1798,8 @@ function renderDay(){
           <textarea class="gratitude-input" placeholder="Terceiro agradecimento…" data-jfield="g3" data-jdate="${ds}">${jn.g3||""}</textarea>
         </div>
       </div>`:`<div style="height:24px"></div>`}
+    </div>
+    </div>
     </div>`;
 }
 
