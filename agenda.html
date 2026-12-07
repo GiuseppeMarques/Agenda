@@ -277,7 +277,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.14.1</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.15.0</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
@@ -349,7 +349,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.14.1</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.15.0</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -546,12 +546,13 @@ function loadState(){
   S.lastReview=ls("agd_lastreview",null);
   S.propostas=ls("agd_props",[]);S.propDec=ls("agd_prop_dec",{});S.propFreq=ls("agd_prop_freq","abrir");S.propLast=ls("agd_prop_last",0);S.relatorios=ls("agd_relatorios",[]);S.unarq=ls("agd_unarq",{});S.mailDec=ls("agd_maildec",{});S.relLido=ls("agd_rellido",{});S.lastMove=ls("agd_lastmove",null);
   S.bridgeImported=ls("agd_bridge_imported",[]);
+  S.missoes=ls("agd_missoes",[]);
   S.notifOk=safeNotifOk();
   try{
     localStorage.setItem("__test__","1");localStorage.removeItem("__test__");
   }catch{_usingMemFallback=true;}
 }
-function persist(){ss("agd_t4",S.tasks);ss("agd_loans",S.loans);ss("agd_j4",S.journal);ss("agd_p4",S.princDay);ss("agd_people",S.people);ss("agd_lastreview",S.lastReview);ss("agd_bridge_imported",S.bridgeImported);ss("agd_props",S.propostas||[]);ss("agd_prop_dec",S.propDec||{});ss("agd_prop_freq",S.propFreq||"abrir");ss("agd_prop_last",S.propLast||0);ss("agd_relatorios",S.relatorios||[]);ss("agd_unarq",S.unarq||{});ss("agd_maildec",S.mailDec||{});ss("agd_rellido",S.relLido||{});ss("agd_lastmove",S.lastMove||null);}
+function persist(){ss("agd_t4",S.tasks);ss("agd_loans",S.loans);ss("agd_j4",S.journal);ss("agd_p4",S.princDay);ss("agd_people",S.people);ss("agd_lastreview",S.lastReview);ss("agd_bridge_imported",S.bridgeImported);ss("agd_props",S.propostas||[]);ss("agd_prop_dec",S.propDec||{});ss("agd_prop_freq",S.propFreq||"abrir");ss("agd_prop_last",S.propLast||0);ss("agd_relatorios",S.relatorios||[]);ss("agd_unarq",S.unarq||{});ss("agd_maildec",S.mailDec||{});ss("agd_rellido",S.relLido||{});ss("agd_lastmove",S.lastMove||null);ss("agd_missoes",S.missoes||[]);}
 
 // ─── PONTE COM O APLICATIVO DE PROJETOS (gerenciador-projetos) ─────────────────
 // Mesma origem (GitHub Pages do mesmo usuário) → mesmo localStorage no mesmo
@@ -763,7 +764,8 @@ const SNAP_ARQ="AGENDA_PARA_CLAUDE.json";
 function agendaSnapshot(){
   const lim=new Date(Date.now()-14*86400000).toISOString().slice(0,10);
   const t=(S.tasks||[]).filter(x=>!x.done||(x.doneDate||"")>=lim).map(x=>({id:x.id,titulo:x.title,prioridade:x.priority,planejada:x.plannedDate||"",hora:x.plannedTime||"",prazo:x.deadline||"",feita:!!x.done,feitaEm:x.doneDate||"",delegado:x.delegate||"",recorrencia:x.recurrence||"",notas:(x.notes||"").slice(0,300)}));
-  return{tipo:"agenda-para-claude",geradoEm:new Date().toISOString(),versao:"2.13.0",tarefas:t};
+  const ms=(S.missoes||[]).map(m=>({id:m.id,titulo:m.titulo,origem:m.origem||"",prazo:m.prazo||"",concluida:msFeita(m),etapas:(m.etapas||[]).map(e=>({texto:e.texto,dono:e.dono,quem:e.quem||"",cobrar:e.cobrar||"",feita:msEtapaFeita(e)}))}));
+  return{tipo:"agenda-para-claude",geradoEm:new Date().toISOString(),versao:"2.15.0",tarefas:t,missoes:ms};
 }
 function syncTudo(){
   if(propOcupado||gdOcupado)return;
@@ -785,6 +787,7 @@ function propAprovar(id){
     notes:"E-mail: "+((p.origem&&p.origem.de)||"")+" · "+((p.origem&&p.origem.assunto)||"")+((p.origem&&p.origem.data)?" ("+p.origem.data+")":"")+(p.resumo?"\n"+p.resumo:""),
     delegate:"",recurrence:"",recurrenceCount:0,personIds:[]};
   S.tasks=[...S.tasks,task];
+  msLigarProposta(id,task);
   S.propDec[id]={decisao:"aprovada",dataEscolhida:data||"",prioridade:prio,titulo:p.titulo||"",taskId:task.id,em:new Date().toISOString()};
   persist();updateTabs();renderProps();propEnviarDecisoes();
 }
@@ -985,6 +988,7 @@ function renderProps(){
       <div style="flex:1"><div style="font-size:11px;font-weight:700;color:#64748B;margin-bottom:4px">Horário (opcional)</div><input type="time" id="ptime-${esc(p.id)}" value="${esc(p.horaSugerida||(String(p.titulo||"").match(/^(\d{2}:\d{2})/)||[""])[0])}" style="width:100%;padding:10px;border:1.5px solid #E2E8F0;border-radius:12px;font-size:14px"/></div>
       <div style="flex:1.4"><div style="font-size:11px;font-weight:700;color:#64748B;margin-bottom:4px">Classificar agora</div><select id="pprio-${esc(p.id)}" style="width:100%;padding:11px 8px;border:1.5px solid #E2E8F0;border-radius:12px;font-size:13px"><option value="inbox">Ainda não sei (vai para a Caixa)</option><option value="ui">🔴 Fazer agora (urgente e importante)</option><option value="iu">🟡 Planejar (importante)</option><option value="uni">🟢 Delegar (urgente, não importante)</option><option value="nn">⚪ Adiar ou eliminar</option></select></div>
     </div>
+    ${msSelectProp(p.id)}
     <div style="display:flex;gap:8px">
       <button class="save-btn" style="margin:0;flex:2" onclick="propAprovar('${esc(p.id)}')">✅ Aprovar</button>
       <button class="save-btn" style="margin:0;flex:1;background:#fff;color:#B91C1C;border:1.5px solid #FECACA" onclick="propRecusar('${esc(p.id)}')">Recusar</button>
@@ -1346,6 +1350,161 @@ function desfazerRemanejo(){
   S.lastMove=null;persist();render();
 }
 
+// ─── MISSÕES (pedidos que chegam fragmentados, com etapas suas e de outros) ───
+let _msBloco=false,_msAbertas=new Set(),_msConcl=false;
+function msLista(){return S.missoes||[];}
+function msTask(e){return e.taskId?S.tasks.find(t=>t.id===e.taskId):null;}
+function msEtapaFeita(e){if(e.dono==="eu"){const t=msTask(e);return t?!!t.done:!!e.feita;}return !!e.feita;}
+function msFeita(m){const l=m.etapas||[];return l.length>0&&l.every(msEtapaFeita);}
+function msProg(m){const l=m.etapas||[];return[l.filter(msEtapaFeita).length,l.length];}
+function msModal(html){
+  let m=document.getElementById("mo-ms");
+  if(!m){m=document.createElement("div");m.id="mo-ms";m.style.cssText="position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:9999;display:flex;align-items:flex-end;justify-content:center";document.body.appendChild(m);}
+  m.innerHTML=`<div style="background:#fff;width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:18px 18px 26px;max-height:90vh;overflow:auto">${html}</div>`;
+  m.style.display="flex";
+}
+function msFechar(){const m=document.getElementById("mo-ms");if(m)m.style.display="none";}
+const MS_IN='width:100%;padding:10px;border:1.5px solid #E2E8F0;border-radius:12px;font-size:14px;margin-bottom:10px;box-sizing:border-box';
+const MS_LB='font-size:11px;font-weight:700;color:#64748B;margin-bottom:4px';
+function msBotoes(ok,onOk){return`<div style="display:flex;gap:8px"><button class="save-btn" style="margin:0;flex:2" onclick="${onOk}">${ok}</button><button class="save-btn" style="margin:0;flex:1;background:#fff;color:#64748B;border:1.5px solid #E2E8F0" onclick="msFechar()">Cancelar</button></div>`;}
+function msNovaMissao(){
+  msModal(`<div style="font-size:16px;font-weight:800;color:#1E293B;margin-bottom:12px">📋 Nova missão</div>
+    <div style="${MS_LB}">O que é (título)</div><input id="ms-tit" type="text" placeholder="Ex.: Resposta à solicitação X" style="${MS_IN}"/>
+    <div style="${MS_LB}">Origem (e-mail, assunto ou quem pediu) (opcional)</div><input id="ms-ori" type="text" style="${MS_IN}"/>
+    <div style="${MS_LB}">Prazo final da missão (opcional)</div><input id="ms-prz" type="date" style="${MS_IN}"/>
+    ${msBotoes("Criar","msSalvarMissao()")}`);
+}
+function msSalvarMissao(){
+  const tit=document.getElementById("ms-tit").value.trim();if(!tit)return;
+  const m={id:Date.now(),titulo:tit,origem:document.getElementById("ms-ori").value.trim(),prazo:document.getElementById("ms-prz").value,criada:todayISO(),etapas:[]};
+  S.missoes=[...msLista(),m];_msBloco=true;_msAbertas.add(m.id);persist();msFechar();render();
+}
+function msExcluirMissao(mid){
+  const m=msLista().find(x=>x.id===mid);if(!m)return;
+  if(!confirm("Excluir a missão \""+m.titulo+"\"? As tarefas já criadas continuam na Agenda."))return;
+  S.missoes=msLista().filter(x=>x.id!==mid);persist();render();
+}
+function msToggleAberta(mid){if(_msAbertas.has(mid))_msAbertas.delete(mid);else _msAbertas.add(mid);render();}
+function msEtapaModal(mid,eid){
+  const m=msLista().find(x=>x.id===mid);if(!m)return;
+  const e=eid?(m.etapas||[]).find(x=>x.id===eid):null;
+  const dono=e?"eu":"eu";
+  msModal(`<div style="font-size:16px;font-weight:800;color:#1E293B;margin-bottom:4px">${e?"É a minha vez":"Nova etapa"}</div>
+    <div style="font-size:12px;color:#94A3B8;margin-bottom:12px">${esc(m.titulo)}</div>
+    <div style="${MS_LB}">Etapa</div><input id="ms-txt" type="text" value="${e?esc(e.texto):""}" placeholder="Ex.: Informar o comando" style="${MS_IN}"/>
+    ${e?"":`<div style="${MS_LB}">Quem faz</div>
+    <select id="ms-dono" onchange="msDono()" style="${MS_IN}"><option value="eu">Eu</option><option value="outro">Outro (aguardando retorno)</option></select>`}
+    <div id="ms-eu">
+      <div style="display:flex;gap:8px"><div style="flex:1.4"><div style="${MS_LB}">Fazer em</div><input id="ms-data" type="date" value="${todayISO()}" style="${MS_IN}"/></div>
+      <div style="flex:1"><div style="${MS_LB}">Horário</div><input id="ms-hora" type="time" style="${MS_IN}"/></div></div>
+      <div style="${MS_LB}">Classificação</div>
+      <select id="ms-prio" style="${MS_IN}"><option value="ui">🔴 Fazer agora (urgente e importante)</option><option value="iu">🟡 Planejar (importante)</option><option value="uni">🟢 Delegar (urgente, não importante)</option><option value="nn">⚪ Adiar ou eliminar</option></select>
+    </div>
+    <div id="ms-outro" style="display:none">
+      <div style="${MS_LB}">Quem (opcional)</div><input id="ms-quem" type="text" style="${MS_IN}"/>
+      <div style="${MS_LB}">Cobrar em (opcional)</div><input id="ms-cob" type="date" style="${MS_IN}"/>
+    </div>
+    ${msBotoes("Salvar","msSalvarEtapa("+mid+","+(eid||0)+")")}`);
+}
+function msDono(){const v=document.getElementById("ms-dono").value;document.getElementById("ms-eu").style.display=v==="eu"?"block":"none";document.getElementById("ms-outro").style.display=v==="outro"?"block":"none";}
+function msNovaTarefaEtapa(m,txt,data,hora,prio){
+  const t={id:Date.now()+Math.floor(Math.random()*1000),title:txt,priority:prio||"ui",plannedDate:data||"",plannedTime:hora||"",deadline:m.prazo||"",deadlineTime:"",month:selMK(),done:false,doneDate:"",notes:"Missão: "+m.titulo,delegate:"",recurrence:"",recurrenceCount:0,personIds:[],missaoId:m.id};
+  S.tasks=[...S.tasks,t];return t;
+}
+function msSalvarEtapa(mid,eid){
+  const m=msLista().find(x=>x.id===mid);if(!m)return;
+  const txt=document.getElementById("ms-txt").value.trim();if(!txt)return;
+  const dEl=document.getElementById("ms-dono");const dono=eid?"eu":(dEl?dEl.value:"eu");
+  if(dono==="eu"){
+    const t=msNovaTarefaEtapa(m,txt,document.getElementById("ms-data").value,document.getElementById("ms-hora").value,document.getElementById("ms-prio").value);
+    if(eid){const e=m.etapas.find(x=>x.id===eid);if(e){e.dono="eu";e.texto=txt;e.taskId=t.id;e.feita=false;e.quem="";e.cobrar="";}}
+    else m.etapas=[...(m.etapas||[]),{id:Date.now(),texto:txt,dono:"eu",taskId:t.id,feita:false}];
+  }else{
+    m.etapas=[...(m.etapas||[]),{id:Date.now(),texto:txt,dono:"outro",quem:document.getElementById("ms-quem").value.trim(),cobrar:document.getElementById("ms-cob").value,feita:false}];
+  }
+  _msBloco=true;_msAbertas.add(mid);persist();msFechar();render();
+}
+function msToggleOutro(mid,eid){
+  const m=msLista().find(x=>x.id===mid);if(!m)return;const e=(m.etapas||[]).find(x=>x.id===eid);if(!e)return;
+  e.feita=!e.feita;e.feitaEm=e.feita?todayISO():"";persist();render();
+}
+function msRemoverEtapa(mid,eid){
+  const m=msLista().find(x=>x.id===mid);if(!m)return;
+  if(!confirm("Remover esta etapa da missão? A tarefa ligada, se houver, continua na Agenda."))return;
+  m.etapas=(m.etapas||[]).filter(x=>x.id!==eid);persist();render();
+}
+function msLigarModal(mid){
+  const livres=S.tasks.filter(t=>!t.done&&!t.missaoId).sort((a,b)=>String(a.title).localeCompare(String(b.title)));
+  if(!livres.length){alert("Não há tarefas abertas sem missão para ligar.");return;}
+  msModal(`<div style="font-size:16px;font-weight:800;color:#1E293B;margin-bottom:12px">🔗 Ligar tarefa existente</div>
+    <div style="${MS_LB}">Tarefa</div>
+    <select id="ms-lig" style="${MS_IN}">${livres.map(t=>`<option value="${t.id}">${esc(t.title)}${t.plannedDate?" ("+fmtDate(t.plannedDate)+")":""}</option>`).join("")}</select>
+    ${msBotoes("Ligar","msLigar("+mid+")")}`);
+}
+function msLigar(mid){
+  const m=msLista().find(x=>x.id===mid);if(!m)return;
+  const id=Number(document.getElementById("ms-lig").value);const t=S.tasks.find(x=>x.id===id);if(!t)return;
+  t.missaoId=mid;m.etapas=[...(m.etapas||[]),{id:Date.now(),texto:t.title,dono:"eu",taskId:t.id,feita:false}];
+  _msBloco=true;_msAbertas.add(mid);persist();msFechar();render();
+}
+function msSelectProp(pid){
+  const ab=msLista().filter(m=>!msFeita(m));if(!ab.length)return"";
+  return`<div style="margin-bottom:10px"><div style="${MS_LB}">Ligar a uma missão (opcional)</div><select id="pmis-${esc(pid)}" style="width:100%;padding:11px 8px;border:1.5px solid #E2E8F0;border-radius:12px;font-size:13px"><option value="">Nenhuma</option>${ab.map(m=>`<option value="${m.id}">📋 ${esc(m.titulo)}</option>`).join("")}</select></div>`;
+}
+function msLigarProposta(pid,task){
+  const el=document.getElementById("pmis-"+pid);if(!el||!el.value)return;
+  const m=msLista().find(x=>x.id===Number(el.value));if(!m)return;
+  task.missaoId=m.id;m.etapas=[...(m.etapas||[]),{id:Date.now(),texto:task.title,dono:"eu",taskId:task.id,feita:false}];
+}
+function msCobrancas(){
+  const hoje=todayISO(),r=[];
+  msLista().forEach(m=>(m.etapas||[]).forEach(e=>{if(e.dono==="outro"&&!e.feita&&e.cobrar)r.push({m,e,d:e.cobrar<hoje?hoje:e.cobrar});}));
+  return r;
+}
+function msCartao(m){
+  const [f,n]=msProg(m),aberta=_msAbertas.has(m.id),ok=msFeita(m);
+  const cab=`<div onclick="msToggleAberta(${m.id})" style="display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:pointer;${ok?"opacity:.6":""}">
+    <span style="font-size:12px;color:#94A3B8">${aberta?"▾":"▸"}</span>
+    <span style="flex:1;min-width:0;font-size:13px;font-weight:700;color:#1E293B">${ok?"✅ ":""}${esc(m.titulo)}</span>
+    <span style="font-size:11.5px;font-weight:800;color:${ok?"#16A34A":"#7C3AED"};flex:none">${f} de ${n}</span></div>`;
+  if(!aberta)return`<div style="border:1px solid #E9D5FF;border-radius:14px;background:#fff;margin-bottom:8px">${cab}</div>`;
+  const linhas=(m.etapas||[]).map(e=>{
+    const feita=msEtapaFeita(e),t=e.dono==="eu"?msTask(e):null;
+    const chk=e.dono==="eu"?(t?`onchange="toggleTask(${t.id})"`:`disabled`):`onchange="msToggleOutro(${m.id},${e.id})"`;
+    const info=e.dono==="eu"?(t?(t.plannedDate?`📅 ${fmtDate(t.plannedDate)}${t.plannedTime?" "+esc(t.plannedTime):""}`:"sem data")+" · minha":"tarefa removida"):`aguardando${e.quem?" "+esc(e.quem):""}${e.cobrar&&!feita?" · cobrar "+fmtDate(e.cobrar):""}`;
+    return`<div style="display:flex;gap:8px;align-items:flex-start;padding:8px 12px;border-top:1px solid #F3E8FF">
+      <input type="checkbox" ${feita?"checked":""} ${chk} style="margin-top:3px;width:17px;height:17px;flex:none"/>
+      <div style="flex:1;min-width:0;font-size:12.5px;color:#1E293B;${feita?"text-decoration:line-through;color:#94A3B8":""}">${esc(e.texto)}<div style="font-size:10.5px;color:#94A3B8;text-decoration:none">${info}</div></div>
+      ${e.dono==="eu"&&t?`<button onclick="editTask(${t.id})" style="font-size:12px;color:#64748B;flex:none">📝</button>`:""}
+      ${e.dono==="outro"&&!feita?`<button onclick="msEtapaModal(${m.id},${e.id})" style="font-size:11px;font-weight:700;color:#2B6CB0;flex:none">▶ minha vez</button>`:""}
+      <button onclick="msRemoverEtapa(${m.id},${e.id})" style="font-size:12px;color:#CBD5E1;flex:none">✕</button></div>`;
+  }).join("");
+  return`<div style="border:1.5px solid #C4B5FD;border-radius:14px;background:#fff;margin-bottom:8px;overflow:hidden">${cab}
+    ${m.origem||m.prazo?`<div style="padding:0 12px 6px 32px;font-size:10.5px;color:#94A3B8">${m.origem?esc(m.origem):""}${m.origem&&m.prazo?" · ":""}${m.prazo?"prazo "+fmtDate(m.prazo):""}</div>`:""}
+    ${linhas||`<div style="padding:8px 12px;border-top:1px solid #F3E8FF;font-size:12px;color:#94A3B8">Sem etapas ainda.</div>`}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px;border-top:1px solid #F3E8FF;background:#FAF5FF">
+      <button onclick="msEtapaModal(${m.id})" style="font-size:11.5px;font-weight:700;color:#7C3AED">+ Etapa</button>
+      <button onclick="msLigarModal(${m.id})" style="font-size:11.5px;font-weight:700;color:#7C3AED">🔗 Ligar tarefa</button>
+      <button onclick="msExcluirMissao(${m.id})" style="font-size:11.5px;font-weight:700;color:#B91C1C;margin-left:auto">🗑 Excluir</button></div></div>`;
+}
+function x_click(t,it){return it.click?it.click:"editTask("+t.id+")";}
+function missoesHtml(){
+  const L=msLista(),ab=L.filter(m=>!msFeita(m)),cn=L.filter(msFeita);
+  const pend=ab.reduce((a,m)=>a+(m.etapas||[]).filter(e=>!msEtapaFeita(e)).length,0);
+  const resumo=L.length?`${ab.length} em andamento · ${pend} etapa(s) pendente(s)`:"nenhuma ainda";
+  return`<div style="margin:14px 16px 0;background:#FAF5FF;border:1px solid #E9D5FF;border-radius:16px;overflow:hidden">
+    <div onclick="_msBloco=!_msBloco;render()" style="display:flex;align-items:center;gap:8px;padding:11px 14px;cursor:pointer">
+      <span style="font-size:12px;color:#7C3AED">${_msBloco?"▾":"▸"}</span>
+      <span style="flex:1;font-size:11px;font-weight:800;color:#7C3AED;text-transform:uppercase;letter-spacing:.05em">📋 Missões</span>
+      <span style="font-size:11px;color:#94A3B8">${resumo}</span></div>
+    ${_msBloco?`<div style="padding:0 10px 10px">
+      ${ab.map(msCartao).join("")}
+      ${cn.length?`<div onclick="_msConcl=!_msConcl;render()" style="font-size:11.5px;font-weight:700;color:#64748B;padding:6px 4px;cursor:pointer">${_msConcl?"▾":"▸"} Concluídas (${cn.length})</div>${_msConcl?cn.map(msCartao).join(""):""}`:""}
+      <button onclick="msNovaMissao()" style="width:100%;padding:9px;border-radius:12px;border:1.5px dashed #C4B5FD;color:#7C3AED;font-size:12px;font-weight:700;background:transparent">+ Nova missão</button>
+    </div>`:""}
+  </div>`;
+}
+
 // ─── DAY VIEW ─────────────────────────────────────────────────────────────────
 function renderDay(){
   const ds=selDS();
@@ -1374,16 +1533,17 @@ function renderDay(){
     c.sort((x,y)=>(x.d+(x.h||"99:99")).localeCompare(y.d+(y.h||"99:99")));
     return c[0]||null;
   };
-  const upcoming=S.tasks.filter(t=>!t.done).map(t=>({t,ev:proxEv(t)})).filter(x=>x.ev)
+  const upcoming=[...S.tasks.filter(t=>!t.done).map(t=>({t,ev:proxEv(t)})).filter(x=>x.ev),
+    ...msCobrancas().map(c=>({t:{id:null,title:"Cobrar: "+c.e.texto+(c.e.quem?" ("+c.e.quem+")":"")},ev:{d:c.d,h:"",tipo:"cobr"},click:"_msBloco=true;_msAbertas.add("+c.m.id+");render()"}))]
     .sort((a,b)=>(a.ev.d+(a.ev.h||"99:99")).localeCompare(b.ev.d+(b.ev.h||"99:99"))).slice(0,5);
   const prazosHtml=upcoming.length?`<div style="margin:14px 16px 0;background:#fff;border:1px solid #E2E8F0;border-radius:16px;overflow:hidden">
     <div style="padding:10px 14px 8px;font-size:11px;font-weight:800;color:#64748B;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid #F1F5F9">Próximos compromissos e prazos</div>
-    ${upcoming.map(({t,ev})=>{
+    ${upcoming.map(upItem=>{const {t,ev}=upItem;
       const dia=ev.d===todayS?"Hoje":ev.d===addInterval(todayS,"daily",1)?"Amanhã":fmtDate(ev.d);
       const label=dia+(ev.h?" "+ev.h:"");
       const isToday=ev.d===todayS;
-      return`<div onclick="editTask(${t.id})" style="display:flex;align-items:center;justify-content:space-between;padding:9px 14px;border-bottom:1px solid #F8FAFC;cursor:pointer">
-        <span style="font-size:12.5px;color:#1E293B;font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${ev.tipo==="prazo"?"⏳ ":""}${esc(t.title)}</span>
+      return`<div onclick="${x_click(t,upItem)}" style="display:flex;align-items:center;justify-content:space-between;padding:9px 14px;border-bottom:1px solid #F8FAFC;cursor:pointer">
+        <span style="font-size:12.5px;color:#1E293B;font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${ev.tipo==="prazo"?"⏳ ":ev.tipo==="cobr"?"📋 ":""}${esc(t.title)}</span>
         <span style="font-size:11px;font-weight:700;color:${isToday?"#EF4444":"#94A3B8"};flex-shrink:0;margin-left:8px">${label}</span>
       </div>`;
     }).join("")}
@@ -1507,6 +1667,7 @@ function renderDay(){
     ${inboxBanner}
     ${quadStrip}
     ${prazosHtml}
+    ${missoesHtml()}
     ${abcStrip}
 
     <!-- Timeline -->
