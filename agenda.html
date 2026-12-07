@@ -288,7 +288,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.17.0</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.18.0</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
@@ -360,7 +360,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.17.0</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.18.0</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -775,8 +775,8 @@ const SNAP_ARQ="AGENDA_PARA_CLAUDE.json";
 function agendaSnapshot(){
   const lim=new Date(Date.now()-14*86400000).toISOString().slice(0,10);
   const t=(S.tasks||[]).filter(x=>!x.done||(x.doneDate||"")>=lim).map(x=>({id:x.id,titulo:x.title,prioridade:x.priority,planejada:x.plannedDate||"",hora:x.plannedTime||"",prazo:x.deadline||"",feita:!!x.done,feitaEm:x.doneDate||"",delegado:x.delegate||"",recorrencia:x.recurrence||"",notas:(x.notes||"").slice(0,300)}));
-  const ms=(S.missoes||[]).map(m=>({id:m.id,titulo:m.titulo,origem:m.origem||"",prazo:m.prazo||"",concluida:msFeita(m),etapas:(m.etapas||[]).map(e=>({texto:e.texto,dono:e.dono,quem:e.quem||"",cobrar:e.cobrar||"",feita:msEtapaFeita(e)}))}));
-  return{tipo:"agenda-para-claude",geradoEm:new Date().toISOString(),versao:"2.16.0",tarefas:t,missoes:ms};
+  const ms=(S.missoes||[]).map(m=>({id:m.id,titulo:m.titulo,origem:m.origem||"",prazo:m.prazo||"",concluida:msFeita(m),etapas:(m.etapas||[]).map(e=>({texto:e.texto,dono:e.dono,grupo:e.grupo||"",obs:e.obs||"",quem:e.quem||"",cobrar:e.cobrar||"",feita:msEtapaFeita(e)}))}));
+  return{tipo:"agenda-para-claude",geradoEm:new Date().toISOString(),versao:"2.18.0",tarefas:t,missoes:ms};
 }
 // ─── SINCRONIZAÇÃO ENTRE APARELHOS (mescla por item, vence a alteração mais recente) ───
 const SYNC_ARQ="AGENDA_SYNC.json";
@@ -853,8 +853,20 @@ function syncTudo(){
   }).catch(function(e){propMsg="⚠️ Não sincronizou ("+e.message+"). A Agenda segue funcionando offline.";}).then(function(){if(S.view==="props")renderProps();});
 }
 function propSetFreq(v){S.propFreq=v;persist();renderProps();}
+function propAprovarMissao(p){
+  const id=p.id,itens=(p.etapas||[]).map((e,i)=>({id:Date.now()+i,texto:e.texto||"",dono:"check",grupo:e.grupo||"",feita:false,obs:""}));
+  const m={id:Date.now()+500,titulo:p.titulo||"(sem título)",origem:(p.origem&&p.origem.assunto)||"Proposta do Claude",prazo:p.prazoOficial||"",criada:todayISO(),etapas:[]};
+  const t=p.ligarTarefaId?S.tasks.find(x=>String(x.id)===String(p.ligarTarefaId)):null;
+  if(t){t.missaoId=m.id;m.etapas.push({id:Date.now()+400,texto:t.title,dono:"eu",taskId:t.id,feita:false});}
+  m.etapas=m.etapas.concat(itens);
+  S.missoes=[...msLista(),m];_msBloco=true;_msAbertas.add(m.id);
+  S.propDec[id]={decisao:"aprovada",titulo:p.titulo||"",missaoId:m.id,em:new Date().toISOString()};
+  persist();updateTabs();render();renderProps();propEnviarDecisoes();
+  alert("Missão criada com "+itens.length+" itens. Está no bloco 📋 Missões da tela Hoje.");
+}
 function propAprovar(id){
   const p=S.propostas.find(x=>x.id===id);if(!p)return;
+  if(p.tipo==="missao"){propAprovarMissao(p);return;}
   const inp=document.getElementById("pdate-"+id);const data=inp?inp.value:"";
   const hi=document.getElementById("ptime-"+id),pi=document.getElementById("pprio-"+id);
   const hora=hi?hi.value:"",prio=(pi&&pi.value)||"inbox";
@@ -876,6 +888,11 @@ function propDesfazer(id){
   const d=(S.propDec||{})[id];if(!d)return;
   let msg="Desfazer esta decisão? A proposta volta para a lista de pendentes.";
   let tk=null;
+  if(d.decisao==="aprovada"&&d.missaoId){
+    if(!confirm("Desfazer a aprovação? A missão criada será removida (a tarefa ligada continua)."))return;
+    S.missoes=msLista().filter(x=>x.id!==d.missaoId);(S.tasks||[]).forEach(t=>{if(t.missaoId===d.missaoId)delete t.missaoId;});
+    delete S.propDec[id];persist();updateTabs();render();renderProps();propEnviarDecisoes();return;
+  }
   if(d.decisao==="aprovada"){
     tk=d.taskId?S.tasks.find(t=>t.id===d.taskId):S.tasks.find(t=>t.title===d.titulo&&typeof t.notes==="string"&&t.notes.indexOf("E-mail:")===0);
     if(tk)msg="Desfazer a aprovação? A missão \""+tk.title+"\" será removida da Agenda e a proposta volta para os pendentes.";
@@ -1053,7 +1070,13 @@ function renderProps(){
   const el=document.getElementById("view-props");if(!el)return;
   const pend=propPendentes().sort((a,b)=>(a.dataSugerida||a.prazoOficial||"9999").localeCompare(b.dataSugerida||b.prazoOficial||"9999"));
   const dec=Object.keys(S.propDec||{}).map(id=>Object.assign({id},S.propDec[id])).sort((a,b)=>(b.em||"").localeCompare(a.em||"")).slice(0,20);
-  const card=p=>{const o=p.origem||{};return`<div style="background:#fff;border:1.5px solid #FECACA;border-radius:16px;padding:14px;margin-bottom:12px">
+  const cardMissao=p=>{const o=p.origem||{},gs=[...new Set((p.etapas||[]).map(e=>e.grupo).filter(Boolean))];return`<div style="background:#fff;border:1.5px solid #C4B5FD;border-radius:16px;padding:14px;margin-bottom:12px">
+    <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:4px">📋 ${esc(p.titulo||"")}</div>
+    <div style="font-size:11.5px;color:#64748B;margin-bottom:8px">${esc(o.de||"")}${o.assunto?" · "+esc(o.assunto):""}</div>
+    ${p.resumo?`<div style="font-size:12px;color:#334155;line-height:1.5;margin-bottom:8px">${esc(p.resumo)}</div>`:""}
+    <div style="font-size:12px;color:#7C3AED;font-weight:700;margin-bottom:10px">Checklist de ${(p.etapas||[]).length} itens${gs.length?" em "+gs.length+" grupos ("+esc(gs.join(", "))+")":""}. Cada item tem caixa de conferido e campo de observação.</div>
+    <div style="display:flex;gap:8px"><button class="save-btn" style="margin:0;flex:2" onclick="propAprovar('${esc(p.id)}')">✅ Criar missão</button><button class="save-btn" style="margin:0;flex:1;background:#fff;color:#B91C1C;border:1.5px solid #FECACA" onclick="propRecusar('${esc(p.id)}')">Recusar</button></div></div>`;};
+  const card=p=>{if(p.tipo==="missao")return cardMissao(p);const o=p.origem||{};return`<div style="background:#fff;border:1.5px solid #FECACA;border-radius:16px;padding:14px;margin-bottom:12px">
     <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:4px">${esc(p.titulo||"")}</div>
     <div style="font-size:11.5px;color:#64748B;line-height:1.5;margin-bottom:8px">✉️ ${esc(o.de||"")}${o.assunto?" · "+esc(o.assunto):""}${o.data?" · recebido em "+esc(o.data):""}</div>
     ${p.resumo?`<div style="font-size:12px;color:#334155;line-height:1.5;margin-bottom:8px">${esc(p.resumo)}</div>`:""}
@@ -1484,7 +1507,8 @@ function msEtapaModal(mid,eid){
     <div style="font-size:12px;color:#94A3B8;margin-bottom:12px">${esc(m.titulo)}</div>
     <div style="${MS_LB}">Etapa</div><input id="ms-txt" type="text" value="${e?esc(e.texto):""}" placeholder="Ex.: Informar o comando" style="${MS_IN}"/>
     ${e?"":`<div style="${MS_LB}">Quem faz</div>
-    <select id="ms-dono" onchange="msDono()" style="${MS_IN}"><option value="eu">Eu</option><option value="outro">Outro (aguardando retorno)</option></select>`}
+    <select id="ms-dono" onchange="msDono()" style="${MS_IN}"><option value="eu">Eu</option><option value="outro">Outro (aguardando retorno)</option><option value="check">Item de checklist (conferir e anotar)</option></select>`}
+    <div id="ms-check" style="display:none"><div style="${MS_LB}">Grupo (opcional)</div><input id="ms-grp" type="text" placeholder="Ex.: Viaturas" style="${MS_IN}"/></div>
     <div id="ms-eu">
       <div style="display:flex;gap:8px"><div style="flex:1.4"><div style="${MS_LB}">Fazer em</div><input id="ms-data" type="date" value="${todayISO()}" style="${MS_IN}"/></div>
       <div style="flex:1"><div style="${MS_LB}">Horário</div><input id="ms-hora" type="time" style="${MS_IN}"/></div></div>
@@ -1497,7 +1521,7 @@ function msEtapaModal(mid,eid){
     </div>
     ${msBotoes("Salvar","msSalvarEtapa("+mid+","+(eid||0)+")")}`);
 }
-function msDono(){const v=document.getElementById("ms-dono").value;document.getElementById("ms-eu").style.display=v==="eu"?"block":"none";document.getElementById("ms-outro").style.display=v==="outro"?"block":"none";}
+function msDono(){const v=document.getElementById("ms-dono").value;document.getElementById("ms-eu").style.display=v==="eu"?"block":"none";document.getElementById("ms-outro").style.display=v==="outro"?"block":"none";document.getElementById("ms-check").style.display=v==="check"?"block":"none";}
 function msNovaTarefaEtapa(m,txt,data,hora,prio){
   const t={id:Date.now()+Math.floor(Math.random()*1000),title:txt,priority:prio||"ui",plannedDate:data||"",plannedTime:hora||"",deadline:m.prazo||"",deadlineTime:"",month:selMK(),done:false,doneDate:"",notes:"Missão: "+m.titulo,delegate:"",recurrence:"",recurrenceCount:0,personIds:[],missaoId:m.id};
   S.tasks=[...S.tasks,t];return t;
@@ -1510,6 +1534,8 @@ function msSalvarEtapa(mid,eid){
     const t=msNovaTarefaEtapa(m,txt,document.getElementById("ms-data").value,document.getElementById("ms-hora").value,document.getElementById("ms-prio").value);
     if(eid){const e=m.etapas.find(x=>x.id===eid);if(e){e.dono="eu";e.texto=txt;e.taskId=t.id;e.feita=false;e.quem="";e.cobrar="";}}
     else m.etapas=[...(m.etapas||[]),{id:Date.now(),texto:txt,dono:"eu",taskId:t.id,feita:false}];
+  }else if(dono==="check"){
+    m.etapas=[...(m.etapas||[]),{id:Date.now(),texto:txt,dono:"check",grupo:document.getElementById("ms-grp").value.trim(),feita:false,obs:""}];
   }else{
     m.etapas=[...(m.etapas||[]),{id:Date.now(),texto:txt,dono:"outro",quem:document.getElementById("ms-quem").value.trim(),cobrar:document.getElementById("ms-cob").value,feita:false}];
   }
@@ -1518,6 +1544,23 @@ function msSalvarEtapa(mid,eid){
 function msToggleOutro(mid,eid){
   const m=msLista().find(x=>x.id===mid);if(!m)return;const e=(m.etapas||[]).find(x=>x.id===eid);if(!e)return;
   e.feita=!e.feita;e.feitaEm=e.feita?todayISO():"";persist();render();
+}
+function msObsModal(mid,eid){
+  const m=msLista().find(x=>x.id===mid);if(!m)return;const e=(m.etapas||[]).find(x=>x.id===eid);if(!e)return;
+  msModal(`<div style="font-size:16px;font-weight:800;color:#1E293B;margin-bottom:4px">📝 Observação</div>
+    <div style="font-size:12px;color:#94A3B8;margin-bottom:12px">${esc(m.titulo)}${e.grupo?" · "+esc(e.grupo):""}</div>
+    <div style="${MS_LB}">Item</div><input id="ms-otx" type="text" value="${esc(e.texto)}" style="${MS_IN}"/>
+    <div style="${MS_LB}">O que anotar</div><textarea id="ms-obs" rows="6" placeholder="Medidas, quantidades, o que viu, o que decidir..." style="${MS_IN};resize:vertical;font-family:inherit">${esc(e.obs||"")}</textarea>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#1E293B;margin-bottom:12px"><input id="ms-ofe" type="checkbox" ${e.feita?"checked":""} style="width:18px;height:18px"/> Conferido</label>
+    ${msBotoes("Salvar","msSalvarObs("+mid+","+eid+")")}`);
+  setTimeout(()=>{const t=document.getElementById("ms-obs");if(t)t.focus();},50);
+}
+function msSalvarObs(mid,eid){
+  const m=msLista().find(x=>x.id===mid);if(!m)return;const e=(m.etapas||[]).find(x=>x.id===eid);if(!e)return;
+  const tx=document.getElementById("ms-otx").value.trim();if(tx)e.texto=tx;
+  e.obs=document.getElementById("ms-obs").value.trim();
+  const fe=document.getElementById("ms-ofe").checked;if(fe!==!!e.feita){e.feita=fe;e.feitaEm=fe?todayISO():"";}
+  persist();msFechar();render();
 }
 function msRemoverEtapa(mid,eid){
   const m=msLista().find(x=>x.id===mid);if(!m)return;
@@ -1559,7 +1602,15 @@ function msCartao(m){
     <span style="flex:1;min-width:0;font-size:13px;font-weight:700;color:#1E293B">${ok?"✅ ":""}${esc(m.titulo)}</span>
     <span style="font-size:11.5px;font-weight:800;color:${ok?"#16A34A":"#7C3AED"};flex:none">${f} de ${n}</span></div>`;
   if(!aberta)return`<div style="border:1px solid #E9D5FF;border-radius:14px;background:#fff;margin-bottom:8px">${cab}</div>`;
+  let _grpAnt=null;
   const linhas=(m.etapas||[]).map(e=>{
+    const gh=(e.dono==="check"&&(e.grupo||"")!==_grpAnt&&e.grupo)?`<div style="padding:7px 12px 3px;border-top:1px solid #F3E8FF;font-size:10.5px;font-weight:800;color:#7C3AED;text-transform:uppercase;letter-spacing:.05em;background:#FAF5FF">${esc(e.grupo)}</div>`:"";
+    if(e.dono==="check")_grpAnt=e.grupo||"";
+    if(e.dono==="check"){const fc=!!e.feita;return gh+`<div style="display:flex;gap:8px;align-items:flex-start;padding:8px 12px;border-top:1px solid #F3E8FF">
+      <input type="checkbox" ${fc?"checked":""} onchange="msToggleOutro(${m.id},${e.id})" style="margin-top:3px;width:17px;height:17px;flex:none"/>
+      <div onclick="msObsModal(${m.id},${e.id})" style="flex:1;min-width:0;font-size:12.5px;color:#1E293B;cursor:pointer;${fc?"color:#64748B":""}">${fc?"<s>"+esc(e.texto)+"</s>":esc(e.texto)}${e.obs?`<div style="font-size:11.5px;color:#334155;background:#F8FAFC;border-left:3px solid #C4B5FD;padding:4px 8px;margin-top:4px;white-space:pre-wrap">${esc(e.obs)}</div>`:`<div style="font-size:10.5px;color:#CBD5E1">tocar para anotar</div>`}</div>
+      <button onclick="msObsModal(${m.id},${e.id})" style="font-size:12px;color:#64748B;flex:none">📝</button>
+      <button onclick="msRemoverEtapa(${m.id},${e.id})" style="font-size:12px;color:#CBD5E1;flex:none">✕</button></div>`;}
     const feita=msEtapaFeita(e),t=e.dono==="eu"?msTask(e):null;
     const chk=e.dono==="eu"?(t?`onchange="toggleTask(${t.id})"`:`disabled`):`onchange="msToggleOutro(${m.id},${e.id})"`;
     const info=e.dono==="eu"?(t?(t.plannedDate?`📅 ${fmtDate(t.plannedDate)}${t.plannedTime?" "+esc(t.plannedTime):""}`:"sem data")+" · minha":"tarefa removida"):`aguardando${e.quem?" "+esc(e.quem):""}${e.cobrar&&!feita?" · cobrar "+fmtDate(e.cobrar):""}`;
