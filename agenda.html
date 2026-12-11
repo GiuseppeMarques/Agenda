@@ -70,7 +70,7 @@ textarea{resize:none;}
   .fab{right:max(20px,calc((100vw - 1280px)/2 + 20px))}
 }
 #content{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:100px;}
-#view-loans,#view-backup,#view-review,#view-props{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:160px !important;}
+#view-loans,#view-backup,#view-review,#view-props,#view-cmd{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:160px !important;}
 
 /* Tabs */
 .tabs{display:flex;overflow-x:auto;-webkit-overflow-scrolling:touch;}
@@ -288,7 +288,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.18.1</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.19.0</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
@@ -296,6 +296,7 @@ textarea{resize:none;}
       <button class="tab" data-view="annual" onclick="setView('annual')">Ano</button>
       <button class="tab" data-view="matriz" onclick="setView('matriz')">Matriz<span id="matriz-badge"></span></button>
       <button class="tab" data-view="props" onclick="setView('props')">📨<span id="props-badge"></span></button>
+      <button class="tab" data-view="cmd" onclick="setView('cmd')">🚩</button>
       <button class="tab" data-view="review" onclick="setView('review')">🔍</button>
       <button class="tab" data-view="network" onclick="setView('network')">👥</button>
       <button class="tab" data-view="loans" onclick="setView('loans')">📦</button>
@@ -382,6 +383,7 @@ textarea{resize:none;}
   <!-- REVIEW VIEW (GTD: Refletir) -->
   <div id="view-review" style="display:none;padding:14px 16px 100px"></div>
   <div id="view-props" style="display:none;padding:14px 16px 100px"></div>
+  <div id="view-cmd" style="display:none;padding:14px 16px 100px"></div>
 
   <button class="fab fab-mini" id="fab-mini" onclick="openMissaoModal()" title="Missão rápida">📥</button>
   <button class="fab" id="fab" onclick="fabAction()">+</button>
@@ -556,7 +558,7 @@ function loadState(){
   S.loans=ls("agd_loans",[]);
   S.people=ls("agd_people",[]);
   S.lastReview=ls("agd_lastreview",null);
-  S.propostas=ls("agd_props",[]);S.propDec=ls("agd_prop_dec",{});S.propFreq=ls("agd_prop_freq","abrir");S.propLast=ls("agd_prop_last",0);S.relatorios=ls("agd_relatorios",[]);S.unarq=ls("agd_unarq",{});S.mailDec=ls("agd_maildec",{});S.relLido=ls("agd_rellido",{});S.lastMove=ls("agd_lastmove",null);
+  S.propostas=ls("agd_props",[]);S.propDec=ls("agd_prop_dec",{});S.propFreq=ls("agd_prop_freq","abrir");S.propLast=ls("agd_prop_last",0);S.relatorios=ls("agd_relatorios",[]);S.unarq=ls("agd_unarq",{});S.mailDec=ls("agd_maildec",{});S.relLido=ls("agd_rellido",{});S.cmd=ls("agd_cmd",null);S.lastMove=ls("agd_lastmove",null);
   S.bridgeImported=ls("agd_bridge_imported",[]);
   S.missoes=ls("agd_missoes",[]);S.smeta=ls("agd_smeta",{});S.stomb=ls("agd_stomb",{});
   S.notifOk=safeNotifOk();
@@ -564,7 +566,7 @@ function loadState(){
     localStorage.setItem("__test__","1");localStorage.removeItem("__test__");
   }catch{_usingMemFallback=true;}
 }
-function persist(){ss("agd_t4",S.tasks);ss("agd_loans",S.loans);ss("agd_j4",S.journal);ss("agd_p4",S.princDay);ss("agd_people",S.people);ss("agd_lastreview",S.lastReview);ss("agd_bridge_imported",S.bridgeImported);ss("agd_props",S.propostas||[]);ss("agd_prop_dec",S.propDec||{});ss("agd_prop_freq",S.propFreq||"abrir");ss("agd_prop_last",S.propLast||0);ss("agd_relatorios",S.relatorios||[]);ss("agd_unarq",S.unarq||{});ss("agd_maildec",S.mailDec||{});ss("agd_rellido",S.relLido||{});ss("agd_lastmove",S.lastMove||null);ss("agd_missoes",S.missoes||[]);sTrack();ss("agd_smeta",S.smeta||{});ss("agd_stomb",S.stomb||{});}
+function persist(){ss("agd_t4",S.tasks);ss("agd_loans",S.loans);ss("agd_j4",S.journal);ss("agd_p4",S.princDay);ss("agd_people",S.people);ss("agd_lastreview",S.lastReview);ss("agd_bridge_imported",S.bridgeImported);ss("agd_props",S.propostas||[]);ss("agd_prop_dec",S.propDec||{});ss("agd_prop_freq",S.propFreq||"abrir");ss("agd_prop_last",S.propLast||0);ss("agd_relatorios",S.relatorios||[]);ss("agd_unarq",S.unarq||{});ss("agd_maildec",S.mailDec||{});ss("agd_rellido",S.relLido||{});ss("agd_cmd",S.cmd||null);ss("agd_lastmove",S.lastMove||null);ss("agd_missoes",S.missoes||[]);sTrack();ss("agd_smeta",S.smeta||{});ss("agd_stomb",S.stomb||{});}
 
 // ─── PONTE COM O APLICATIVO DE PROJETOS (gerenciador-projetos) ─────────────────
 // Mesma origem (GitHub Pages do mesmo usuário) → mesmo localStorage no mesmo
@@ -727,7 +729,7 @@ function agendaDriveSync(manual){
 }
 
 // ─── PROPOSTAS DO CLAUDE (e-mails que pedem ação, lançados por mim no Drive) ───
-const REL_ARQ="RELATORIO_EMAILS.json",PROP_ARQ="PROPOSTAS_CLAUDE.json",PROP_DEC="DECISOES_AGENDA.json";const UNARQ_ARQ="DESARQUIVAR_AGENDA.json",UNARQ_OK="DESARQUIVADOS_CLAUDE.json",MDEC_ARQ="DECISOES_EMAILS_AGENDA.json",MDEC_OK="EMAILS_FEITOS_CLAUDE.json";
+const CMD_ARQ="COMANDANTES_ATUAIS.json",REL_ARQ="RELATORIO_EMAILS.json",PROP_ARQ="PROPOSTAS_CLAUDE.json",PROP_DEC="DECISOES_AGENDA.json";const UNARQ_ARQ="DESARQUIVAR_AGENDA.json",UNARQ_OK="DESARQUIVADOS_CLAUDE.json",MDEC_ARQ="DECISOES_EMAILS_AGENDA.json",MDEC_OK="EMAILS_FEITOS_CLAUDE.json";
 const PROP_FREQS=[["manual","Só manual"],["abrir","Ao abrir a Agenda"],["60","A cada 1 hora (com a Agenda aberta)"],["180","A cada 3 horas (com a Agenda aberta)"]];
 let propOcupado=false,propMsg="";
 function propPendentes(){return (S.propostas||[]).filter(p=>p&&p.id&&!(S.propDec||{})[p.id]);}
@@ -739,7 +741,7 @@ function propostasPull(manual){
   return gdSessao().then(function(s){
     const q=encodeURIComponent("name contains 'PROPOSTAS_CLAUDE' and trashed=false");
     const baixar=nome=>gdApi("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent("name='"+nome+"' and trashed=false")+"&orderBy=modifiedTime%20desc&pageSize=1&fields=files(id)",s.tok).then(r=>r.json()).then(j=>{const f=(j.files||[])[0];return f?gdApi("https://www.googleapis.com/drive/v3/files/"+f.id+"?alt=media",s.tok).then(r=>r.json()):null;});
-    return baixar(REL_ARQ).then(rel=>{if(rel&&Array.isArray(rel.dias)){S.relatorios=rel.dias.slice(0,14);persist();}}).catch(function(){}).then(()=>baixar(UNARQ_OK)).then(ok=>{if(ok&&Array.isArray(ok.ids)){ok.ids.forEach(id=>{if(S.unarq[id])S.unarq[id].status="feito";});persist();}}).catch(function(){}).then(()=>baixar(MDEC_OK)).then(ok=>{if(ok&&Array.isArray(ok.ids)){ok.ids.forEach(id=>{if(S.mailDec[id])S.mailDec[id].status="feito";});persist();}}).catch(function(){}).then(()=>
+    return baixar(REL_ARQ).then(rel=>{if(rel&&Array.isArray(rel.dias)){S.relatorios=rel.dias.slice(0,14);persist();}}).catch(function(){}).then(()=>baixar(CMD_ARQ)).then(c=>{if(c&&Array.isArray(c.unidades)){S.cmd=c;persist();if(S.view==="cmd")renderCmd();}}).catch(function(){}).then(()=>baixar(UNARQ_OK)).then(ok=>{if(ok&&Array.isArray(ok.ids)){ok.ids.forEach(id=>{if(S.unarq[id])S.unarq[id].status="feito";});persist();}}).catch(function(){}).then(()=>baixar(MDEC_OK)).then(ok=>{if(ok&&Array.isArray(ok.ids)){ok.ids.forEach(id=>{if(S.mailDec[id])S.mailDec[id].status="feito";});persist();}}).catch(function(){}).then(()=>
     gdApi("https://www.googleapis.com/drive/v3/files?q="+q+"&orderBy=modifiedTime%20desc&pageSize=10&fields=files(id,modifiedTime)",s.tok)).then(r=>r.json()).then(j=>{
       const todos=(j.files||[]);
       if(!todos.length){propMsg="Ainda não há arquivo de propostas no Drive (o Claude ainda não lançou nenhuma).";return;}
@@ -1109,6 +1111,34 @@ function renderProps(){
   ${dec.length?`<details data-k="decididas" style="margin:14px 0 6px"><summary style="font-size:11px;font-weight:800;color:#94A3B8;letter-spacing:.04em;cursor:pointer;margin-bottom:6px">DECIDIDAS RECENTEMENTE (${dec.length})</summary>`+dec.map(d=>`<div style="display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;background:#F8FAFC;margin-bottom:6px;font-size:12px;color:#475569"><span style="flex:1;min-width:0">${d.decisao==="aprovada"?"✅":"✖️"} ${esc(d.titulo||d.id)}${d.dataEscolhida?" · "+fmtBR(d.dataEscolhida):""}</span><button onclick="propDesfazer('${esc(d.id)}')" style="flex-shrink:0;padding:6px 10px;border-radius:10px;border:1.5px solid #CBD5E1;background:#fff;font-size:11.5px;font-weight:700;color:#334155">↩️ Desfazer</button></div>`).join("")+`</details>`:""}`+`<div style="height:14px"></div>`+cfg;
   (el.querySelectorAll("details[data-k]")).forEach(x=>{if(DETS[x.dataset.k]!==undefined)x.open=DETS[x.dataset.k];});
 }
+
+// ─── COMANDANTES (banco de dados dos convites + trocas de comando) ───
+let cmdBusca="";
+function cmdRank(u){u=(u||"").toLowerCase();if(/cmdo|comando-geral|cbmsc/.test(u))return 0;if(/bbm/.test(u))return 1;if(/cia/.test(u))return 2;if(/pelot/.test(u))return 3;if(/gbm/.test(u))return 4;return 5;}
+function cmdBuscar(v){cmdBusca=v||"";renderCmd(true);}
+function renderCmd(keepFocus){
+  const el=document.getElementById("view-cmd");if(!el)return;
+  const D=S.cmd;
+  if(!D||!Array.isArray(D.unidades)){el.innerHTML='<div style="padding:18px;text-align:center;font-size:12px;color:#94A3B8;line-height:1.6">Ainda não há lista de comandantes. Toque em ☁️ Sincronizar tudo na aba 📨.</div>';return;}
+  const q=cmdBusca.trim().toLowerCase();
+  const casa=u=>!q||[u.unidade,u.cidade,u.comandante,(u.futuro||{}).comandante].join(" ").toLowerCase().indexOf(q)>=0;
+  const hoje=new Date().toISOString().slice(0,10);
+  const trocas=(D.trocas||[]).slice().sort((a,b)=>(a.data||"9999").localeCompare(b.data||"9999")).filter(t=>!q||[t.unidade,t.cidade,t.de,t.para].join(" ").toLowerCase().indexOf(q)>=0);
+  const futuras=trocas.filter(t=>(t.data||"9999")>=hoje),passadas=trocas.filter(t=>(t.data||"9999")<hoje).reverse();
+  const cardT=t=>`<div style="background:#fff;border:1.5px solid #FDE68A;border-radius:14px;padding:10px 12px;margin-bottom:8px;font-size:12.5px;line-height:1.5;color:#334155"><div style="font-weight:800;color:#78350F">🚩 ${esc(t.unidade||"")}${t.cidade?" · "+esc(t.cidade):""}</div><div>${t.de?esc(t.de)+" → ":""}<b>${esc(t.para||"")}</b></div><div style="font-size:11px;color:#94A3B8">${t.data?"a partir de "+fmtBR(t.data):"data não informada"}${t.fonte?" · "+esc(t.fonte):""}</div></div>`;
+  const us=D.unidades.filter(casa).sort((a,b)=>cmdRank(a.unidade)-cmdRank(b.unidade)||(a.unidade||"").localeCompare(b.unidade||"","pt-BR",{numeric:true})||(a.cidade||"").localeCompare(b.cidade||"","pt-BR"));
+  const cardU=u=>`<div style="background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:10px 12px;margin-bottom:8px;font-size:12.5px;line-height:1.5;color:#334155"><div style="font-weight:800;color:#1E293B">${esc(u.unidade||"")}${u.cidade?" · "+esc(u.cidade):""}</div><div>${esc(u.comandante||"")}</div>${u.futuro&&u.futuro.comandante?`<div style="font-size:11.5px;color:#B45309;font-weight:700">🚩 a partir de ${u.futuro.data?fmtBR(u.futuro.data):"data a confirmar"}: ${esc(u.futuro.comandante)}</div>`:""}<div style="font-size:10.5px;color:#94A3B8">${u.anterior?"Anterior: "+esc(u.anterior)+" · ":""}${u.fonte?esc(u.fonte)+" · ":""}${u.atualizadoEm?"atualizado em "+fmtBR(u.atualizadoEm):""}</div></div>`;
+  const foco=document.activeElement&&document.activeElement.id==="cmd-q";
+  el.innerHTML=`<div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:4px">🚩 Comandantes e trocas de comando</div>
+  <div style="font-size:11.5px;color:#64748B;line-height:1.5;margin-bottom:10px">Banco montado pelo Claude a partir dos convites e notas do e-mail do comando. ${D.unidades.length} unidades${D.atualizadoEm?" · atualizado em "+fmtBR(String(D.atualizadoEm).slice(0,10)):""}.</div>
+  <input id="cmd-q" type="search" placeholder="Buscar unidade, cidade ou nome" value="${esc(cmdBusca)}" oninput="cmdBuscar(this.value)" style="width:100%;padding:11px 12px;border:1.5px solid #E2E8F0;border-radius:12px;font-size:14px;margin-bottom:12px"/>
+  ${futuras.length?`<div style="font-size:11px;font-weight:800;color:#94A3B8;margin:2px 0 6px;letter-spacing:.04em">TROCAS PREVISTAS (${futuras.length})</div>`+futuras.map(cardT).join(""):""}
+  ${passadas.length?`<details style="margin:8px 0"><summary style="font-size:11px;font-weight:800;color:#94A3B8;letter-spacing:.04em;cursor:pointer;margin-bottom:6px">TROCAS JÁ OCORRIDAS (${passadas.length})</summary>${passadas.map(cardT).join("")}</details>`:""}
+  <div style="font-size:11px;font-weight:800;color:#94A3B8;margin:10px 0 6px;letter-spacing:.04em">COMANDANTES ATUAIS (${us.length})</div>
+  ${us.length?us.map(cardU).join(""):'<div style="padding:14px;text-align:center;font-size:12px;color:#94A3B8">Nada encontrado.</div>'}
+  <div style="height:14px"></div>`;
+  if(foco||keepFocus){const i=document.getElementById("cmd-q");if(i){i.focus();const n=i.value.length;try{i.setSelectionRange(n,n);}catch(e){}}}
+}
 function importProjetosFile(input){
   const file=input.files&&input.files[0];if(!file)return;
   const r=new FileReader();
@@ -1387,9 +1417,9 @@ function updateTabs(){
   if(pb)pb.innerHTML=pn>0?` <span style="display:inline-block;min-width:14px;padding:0 4px;border-radius:99px;background:#DC2626;color:#fff;font-size:9px;font-weight:800;line-height:14px;vertical-align:2px">${pn}</span>`:"";
 }
 function updateNavTitle(){
-  const t={day:`${S.day} de ${MONTHS[S.month]}`,month:`${MONTHS[S.month]} ${S.year}`,annual:String(S.year),week:()=>{const w=getWeekDates(S.weekOffset);return`${w[0].getDate()} – ${w[6].getDate()} ${MONTHS[w[6].getMonth()]}`;},matriz:"Matriz de Eisenhower",review:"🔍 Revisão",props:"📨 Propostas",network:"👥 Network",loans:"📦 Empréstimos",backup:"💾 Backup"};
+  const t={day:`${S.day} de ${MONTHS[S.month]}`,month:`${MONTHS[S.month]} ${S.year}`,annual:String(S.year),week:()=>{const w=getWeekDates(S.weekOffset);return`${w[0].getDate()} – ${w[6].getDate()} ${MONTHS[w[6].getMonth()]}`;},matriz:"Matriz de Eisenhower",review:"🔍 Revisão",props:"📨 Propostas",cmd:"🚩 Comandantes",network:"👥 Network",loans:"📦 Empréstimos",backup:"💾 Backup"};
   const v=t[S.view];document.getElementById("nav-title").textContent=typeof v==="function"?v():(v||"");
-  const noNav=S.view==='matriz'||S.view==='loans'||S.view==='backup'||S.view==='network'||S.view==='review'||S.view==='props';
+  const noNav=S.view==='matriz'||S.view==='loans'||S.view==='backup'||S.view==='network'||S.view==='review'||S.view==='props'||S.view==='cmd';
   document.querySelectorAll('.nav-row .nav-btn[onclick*="navPrev"],.nav-row .nav-btn[onclick*="navNext"]').forEach(b=>b.style.visibility=noNav?'hidden':'visible');
 }
 
@@ -2064,12 +2094,13 @@ function setView(v){
   S.view=v;
   if(v!=='matriz')S.weekOffset=0;
   // Show/hide special full-page views
-  const isSpecial=v==='loans'||v==='backup'||v==='review'||v==='props';
+  const isSpecial=v==='loans'||v==='backup'||v==='review'||v==='props'||v==='cmd';
   document.getElementById('content').style.display=isSpecial?'none':'block';
   document.getElementById('view-loans').style.display=v==='loans'?'block':'none';
   document.getElementById('view-backup').style.display=v==='backup'?'block':'none';
   document.getElementById('view-review').style.display=v==='review'?'block':'none';
   document.getElementById('view-props').style.display=v==='props'?'block':'none';
+  document.getElementById('view-cmd').style.display=v==='cmd'?'block':'none';
   document.getElementById('fab').style.display=isSpecial?'none':(v==='day'?'none':'flex');
   document.getElementById('fab-mini').style.display=isSpecial?'none':'flex';
   updateTabs();
@@ -2078,6 +2109,7 @@ function setView(v){
   if(v==='backup'){renderBridgeStatus();return;}
   if(v==='review'){renderReview();return;}
   if(v==='props'){renderProps();return;}
+  if(v==='cmd'){renderCmd();return;}
   render();
 }
 
