@@ -982,7 +982,7 @@ function relBlocos(d){
       let k=m.arquivado===false&&g.acao?"Precisam de ação":(eCmd?(relPorAssunto(m.assunto)||"Outros"):relCat(g.categoria,m.assunto));
       const b=get(k);b.emails.push(m);if(g.bandeira)b.bandeira=true;
       if(g.linha&&!eCmd&&b.linhas.indexOf(g.linha)<0)b.linhas.push(g.linha);
-      if(m.cmt&&cmts.indexOf(m.cmt)<0)cmts.push(m.cmt);
+      if(m.cmt&&(m.troca===true||relPorAssunto(m.assunto)==="Troca de comando")&&cmts.indexOf(m.cmt)<0)cmts.push(m.cmt);
     });
   });
   cmts=cmts.filter(c=>!lido["c:"+c]);
