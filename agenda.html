@@ -288,7 +288,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.23.0</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.24.0</div>
     <div class="tabs">
       <button class="tab active" data-view="cal" id="tab-cal" onclick="calMenu(event)">Hoje ▾</button>
       <button class="tab" data-view="annual" onclick="setView('annual')">Ano</button>
@@ -360,7 +360,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.23.0</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.24.0</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -572,7 +572,7 @@ function loadState(){
     localStorage.setItem("__test__","1");localStorage.removeItem("__test__");
   }catch{_usingMemFallback=true;}
 }
-function persist(){ss("agd_t4",S.tasks);ss("agd_loans",S.loans);ss("agd_j4",S.journal);ss("agd_p4",S.princDay);ss("agd_people",S.people);ss("agd_lastreview",S.lastReview);ss("agd_bridge_imported",S.bridgeImported);ss("agd_props",S.propostas||[]);ss("agd_prop_dec",S.propDec||{});ss("agd_prop_freq",S.propFreq||"abrir");ss("agd_prop_last",S.propLast||0);ss("agd_relatorios",S.relatorios||[]);ss("agd_unarq",S.unarq||{});ss("agd_maildec",S.mailDec||{});ss("agd_rellido",S.relLido||{});ss("agd_cmd",S.cmd||null);ss("agd_lastmove",S.lastMove||null);ss("agd_missoes",S.missoes||[]);sTrack();ss("agd_smeta",S.smeta||{});ss("agd_stomb",S.stomb||{});}
+function persist(){try{esperaSync();}catch(_){}ss("agd_t4",S.tasks);ss("agd_loans",S.loans);ss("agd_j4",S.journal);ss("agd_p4",S.princDay);ss("agd_people",S.people);ss("agd_lastreview",S.lastReview);ss("agd_bridge_imported",S.bridgeImported);ss("agd_props",S.propostas||[]);ss("agd_prop_dec",S.propDec||{});ss("agd_prop_freq",S.propFreq||"abrir");ss("agd_prop_last",S.propLast||0);ss("agd_relatorios",S.relatorios||[]);ss("agd_unarq",S.unarq||{});ss("agd_maildec",S.mailDec||{});ss("agd_rellido",S.relLido||{});ss("agd_cmd",S.cmd||null);ss("agd_lastmove",S.lastMove||null);ss("agd_missoes",S.missoes||[]);sTrack();ss("agd_smeta",S.smeta||{});ss("agd_stomb",S.stomb||{});}
 
 // ─── PONTE COM O APLICATIVO DE PROJETOS (gerenciador-projetos) ─────────────────
 // Mesma origem (GitHub Pages do mesmo usuário) → mesmo localStorage no mesmo
@@ -1609,6 +1609,20 @@ function desfazerRemanejo(){
 
 
 // ─── PENDÊNCIAS DOS OUTROS (o que depende de alguém entregar) ─────────────────
+function esperaSync(){
+  const h=todayISO();
+  const proc=(obj,quem,texto,cobrar,pendente,ctx)=>{
+    const tk=obj.cobId?(S.tasks||[]).find(x=>x.id===obj.cobId):null;
+    if(!pendente||!cobrar){if(tk&&!tk.done)S.tasks=S.tasks.filter(x=>x.id!==tk.id);if(!pendente){delete obj.cobId;delete obj.cobData;}return;}
+    const tit="📣 Cobrar "+(quem||"retorno")+": "+texto;
+    if(tk&&!tk.done){tk.title=tit;tk.plannedDate=cobrar;tk.priority="iu";obj.cobData=cobrar;return;}
+    if(!obj.cobId||obj.cobData!==cobrar){
+      const n={id:Date.now()+Math.floor(Math.random()*100000),title:tit,priority:"iu",plannedDate:cobrar,plannedTime:"",deadline:"",deadlineTime:"",month:cobrar.slice(0,7),done:false,doneDate:"",notes:"Cobrança prevista automaticamente. "+ctx,delegate:"",recurrence:"",recurrenceCount:0,personIds:[],cobranca:true};
+      S.tasks=[...S.tasks,n];obj.cobId=n.id;obj.cobData=cobrar;}
+  };
+  (S.tasks||[]).slice().forEach(t=>{const x=t.espera;if(x)proc(x,x.quem,x.o||t.title,x.cobrar,!x.recebida&&!t.done,"Tarefa: "+t.title);});
+  msLista().forEach(m=>(m.etapas||[]).forEach(e=>{if(e.dono==="outro")proc(e,e.quem,e.texto,e.cobrar,!e.feita,"Missão: "+m.titulo);}));
+}
 function espAtrasoTxt(cobrar,rec,prazo){
   const dd=(a,b)=>Math.round((new Date(a+"T00:00")-new Date(b+"T00:00"))/864e5);const o=[];
   if(cobrar){const n=dd(rec,cobrar);o.push(n>0?n+" dia(s) depois da data de cobrança":n<0?(-n)+" dia(s) antes da data de cobrança":"na data de cobrança");}
@@ -1634,10 +1648,10 @@ function esperaAcharItem(tipo,id,mid){
 }
 function esperaRecebi(tipo,id,mid){
   const h=todayISO();
-  if(tipo==="t"){const t=S.tasks.find(x=>x.id===id);if(t&&t.espera){t.espera.recebida=true;t.espera.recebidaEm=h;t.priority="ui";if(!t.plannedDate||t.plannedDate>h){t.plannedDate=h;}t.espera.virouUrgenteEm=h;}}
+  if(tipo==="t"){const t=S.tasks.find(x=>x.id===id);if(t&&t.espera){t.espera.recebida=true;t.espera.recebidaEm=h;t.priority="iu";t.plannedDate=(t.deadline&&t.deadline>h)?t.deadline:h;}}
   else{const m=msLista().find(x=>x.id===mid),e=esperaAcharItem("m",id,mid);
     if(e&&m&&!e.feita){e.feita=true;e.feitaEm=h;e.recebidaEm=h;
-      const tt=msNovaTarefaEtapa(m,"Dar andamento: "+e.texto+(e.quem?" (retorno de "+e.quem+")":""),h,"","ui");
+      const tt=msNovaTarefaEtapa(m,"Dar andamento: "+e.texto+(e.quem?" (retorno de "+e.quem+")":""),(m.prazo&&m.prazo>h)?m.prazo:h,"","iu");
       m.etapas=[...(m.etapas||[]),{id:Date.now(),texto:tt.title,dono:"eu",taskId:tt.id,feita:false}];_msAbertas.add(m.id);}}
   persist();if(S.view==="espera")renderEspera();else render();updateTabs();
 }
@@ -1685,7 +1699,7 @@ function renderEspera(){
       <div style="font-size:11px;color:#94A3B8;margin-top:1px">${esc(i.ctx)}</div>
       <div style="font-size:11.5px;font-weight:700;color:${c[0]};margin:4px 0 2px">${c[1]}</div>
       ${i.prazo?`<div style="font-size:11px;font-weight:700;color:${i.prazo<h||(i.cobrar&&i.cobrar>i.prazo)?"#DC2626":"#64748B"};margin-bottom:2px">${i.prazo<h?"⚠️ prazo vencido em ":i.cobrar&&i.cobrar>i.prazo?"⚠️ a cobrança passa do prazo de ":"prazo "}${fmtDate(i.prazo)}</div>`:""}
-      <div style="font-size:10.5px;color:#94A3B8;margin-bottom:8px">🟡 Importante, não urgente · vira 🔴 urgente e importante quando você marcar "Recebi"</div>
+      <div style="font-size:10.5px;color:#94A3B8;margin-bottom:8px">🟡 Importante, não urgente · ao receber, vira 🔴 urgente e importante só na data do prazo</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <button onclick="esperaRecebi('${i.tipo}',${i.id},${i.mid||0})" style="${btn};border-color:#86EFAC;color:#15803D">✅ Recebi</button>
         <button onclick="esperaData('${i.tipo}',${i.id},${i.mid||0},3)" style="${btn}">📣 Cobrei (+3 dias)</button>
@@ -1917,7 +1931,7 @@ function renderDay(){
     return c[0]||null;
   };
   const upcoming=[...S.tasks.filter(t=>!t.done).map(t=>({t,ev:proxEv(t)})).filter(x=>x.ev),
-    ...msCobrancas().map(c=>({t:{id:null,title:"Cobrar: "+c.e.texto+(c.e.quem?" ("+c.e.quem+")":"")},ev:{d:c.d,h:"",tipo:"cobr"},click:c.m?"_msBloco=true;_msAbertas.add("+c.m.id+");render()":"setView('espera')"}))]
+    ...[].map(c=>({t:{id:null,title:"Cobrar: "+c.e.texto+(c.e.quem?" ("+c.e.quem+")":"")},ev:{d:c.d,h:"",tipo:"cobr"},click:c.m?"_msBloco=true;_msAbertas.add("+c.m.id+");render()":"setView('espera')"}))]
     .sort((a,b)=>(a.ev.d+(a.ev.h||"99:99")).localeCompare(b.ev.d+(b.ev.h||"99:99"))).slice(0,5);
   const prazosHtml=upcoming.length?`<div style="margin:14px 16px 0;background:#fff;border:1px solid #E2E8F0;border-radius:16px;overflow:hidden">
     <div style="padding:10px 14px 8px;font-size:11px;font-weight:800;color:#64748B;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid #F1F5F9">Próximos compromissos e prazos</div>
