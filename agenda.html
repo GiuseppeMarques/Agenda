@@ -288,13 +288,12 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.21.0</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.22.0</div>
     <div class="tabs">
-      <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
-      <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
-      <button class="tab" data-view="month" onclick="setView('month')">Mês</button>
+      <button class="tab active" data-view="cal" id="tab-cal" onclick="calMenu(event)">Hoje ▾</button>
       <button class="tab" data-view="annual" onclick="setView('annual')">Ano</button>
       <button class="tab" data-view="matriz" onclick="setView('matriz')">Matriz<span id="matriz-badge"></span></button>
+      <button class="tab" data-view="espera" onclick="setView('espera')" title="Pendências dos outros">⏳<span id="espera-badge"></span></button>
       <button class="tab" data-view="props" onclick="setView('props')">📨<span id="props-badge"></span></button>
       <button class="tab" data-view="cmd" onclick="setView('cmd')">🚩</button>
       <button class="tab" data-view="review" onclick="setView('review')">🔍</button>
@@ -361,7 +360,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.21.0</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.22.0</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -381,6 +380,7 @@ textarea{resize:none;}
   </div>
 
   <!-- REVIEW VIEW (GTD: Refletir) -->
+  <div id="view-espera" style="display:none;padding:14px 16px 100px"></div>
   <div id="view-review" style="display:none;padding:14px 16px 100px"></div>
   <div id="view-props" style="display:none;padding:14px 16px 100px"></div>
   <div id="view-cmd" style="display:none;padding:14px 16px 100px"></div>
@@ -460,6 +460,12 @@ textarea{resize:none;}
         <input id="t-recur-count" type="number" min="1" max="52" value="12" style="width:100%;border:1.5px solid #E2E8F0;border-radius:12px;padding:9px 12px;font-size:13px;outline:none"/>
       </div>
       <div class="field"><label>👤 Delegar para</label><input id="t-delegate" type="text" placeholder="Nome da pessoa (opcional)…"/></div>
+      <div class="field"><label>⏳ Aguardando de alguém <span style="font-weight:400;color:#94A3B8;font-size:10.5px">(depende de outra pessoa entregar algo)</span></label>
+        <input id="t-esp-quem" list="esp-pessoas" type="text" placeholder="Quem deve entregar (nome)…" style="margin-bottom:6px"/>
+        <datalist id="esp-pessoas"></datalist>
+        <input id="t-esp-o" type="text" placeholder="O que preciso receber…" style="margin-bottom:6px"/>
+        <div style="font-size:11px;color:#64748B;margin-bottom:3px">Cobrar em</div><input id="t-esp-cob" type="date"/>
+      </div>
       <div class="field"><label>👥 Pessoa relacionada <span style="font-weight:400;color:#94A3B8;font-size:10.5px">(quem procurar/consultar — não quem executa)</span></label>
         <div id="t-people-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px"></div>
         <button type="button" onclick="openPersonPicker('multi',_selPeople,ids=>{_selPeople=ids;renderPeopleChips();})" style="width:100%;padding:9px;border-radius:12px;border:1.5px dashed #E2E8F0;color:#64748B;font-size:12px;font-weight:600;background:transparent">+ Vincular pessoa</button>
@@ -777,7 +783,7 @@ function propostasAuto(){
 const SNAP_ARQ="AGENDA_PARA_CLAUDE.json";
 function agendaSnapshot(){
   const lim=new Date(Date.now()-14*86400000).toISOString().slice(0,10);
-  const t=(S.tasks||[]).filter(x=>!x.done||(x.doneDate||"")>=lim).map(x=>({id:x.id,titulo:x.title,prioridade:x.priority,planejada:x.plannedDate||"",hora:x.plannedTime||"",prazo:x.deadline||"",feita:!!x.done,feitaEm:x.doneDate||"",delegado:x.delegate||"",recorrencia:x.recurrence||"",notas:(x.notes||"").slice(0,300)}));
+  const t=(S.tasks||[]).filter(x=>!x.done||(x.doneDate||"")>=lim).map(x=>({id:x.id,titulo:x.title,prioridade:x.priority,planejada:x.plannedDate||"",hora:x.plannedTime||"",prazo:x.deadline||"",feita:!!x.done,feitaEm:x.doneDate||"",delegado:x.delegate||"",aguardando:x.espera&&!x.espera.recebida?{quem:x.espera.quem||"",o:x.espera.o||"",cobrar:x.espera.cobrar||""}:null,recorrencia:x.recurrence||"",notas:(x.notes||"").slice(0,300)}));
   const ms=(S.missoes||[]).map(m=>({id:m.id,titulo:m.titulo,origem:m.origem||"",prazo:m.prazo||"",concluida:msFeita(m),etapas:(m.etapas||[]).map(e=>({texto:e.texto,dono:e.dono,grupo:e.grupo||"",obs:e.obs||"",quem:e.quem||"",cobrar:e.cobrar||"",feita:msEtapaFeita(e)}))}));
   return{tipo:"agenda-para-claude",geradoEm:new Date().toISOString(),versao:"2.18.0",tarefas:t,missoes:ms};
 }
@@ -1498,8 +1504,24 @@ function renderReview(){
     ${reviewSectionHtml("📅 Prazos nos próximos 7 dias",upcoming.length,"#2B6CB0",upcoming.map(t=>rowMini(t,fmtDate(t.deadline))).join(""))}
   `;
 }
+let _calLast="Hoje";
+function calMenu(ev){
+  if(ev)ev.stopPropagation();
+  let m=document.getElementById("cal-menu");if(m){m.remove();return;}
+  const b=document.getElementById("tab-cal").getBoundingClientRect();
+  m=document.createElement("div");m.id="cal-menu";
+  m.style.cssText="position:fixed;z-index:9998;left:"+Math.max(8,b.left)+"px;top:"+(b.bottom+2)+"px;background:#fff;border:1px solid #E2E8F0;border-radius:14px;box-shadow:0 8px 24px rgba(15,23,42,.18);overflow:hidden;min-width:130px";
+  m.innerHTML=[["day","Hoje"],["week","Semana"],["month","Mês"]].map(o=>`<button onclick="calEscolher('${o[0]}','${o[1]}')" style="display:block;width:100%;text-align:left;padding:12px 16px;font-size:13px;font-weight:${S.view===o[0]?800:600};color:#1E293B;background:${S.view===o[0]?"#F1F5F9":"#fff"};border-bottom:1px solid #F1F5F9">${o[1]}</button>`).join("");
+  document.body.appendChild(m);
+  setTimeout(()=>document.addEventListener("click",function f(){const x=document.getElementById("cal-menu");if(x)x.remove();document.removeEventListener("click",f);}),0);
+}
+function calEscolher(v,l){_calLast=l;const m=document.getElementById("cal-menu");if(m)m.remove();setView(v);}
 function updateTabs(){
-  document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t.dataset.view===S.view));
+  const _calV=["day","week","month"].includes(S.view);
+  document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t.dataset.view==="cal"?_calV:t.dataset.view===S.view));
+  const _tc=document.getElementById("tab-cal");if(_tc)_tc.textContent=({day:"Hoje",week:"Semana",month:"Mês"}[S.view]||_calLast)+" ▾";
+  const _en=esperaAtrasadas(),_eb=document.getElementById("espera-badge");
+  if(_eb)_eb.innerHTML=_en>0?` <span style="display:inline-block;min-width:14px;padding:0 4px;border-radius:99px;background:#EA580C;color:#fff;font-size:9px;font-weight:800;line-height:14px;vertical-align:2px">${_en}</span>`:"";
   const n=inboxCount();
   const b=document.getElementById("matriz-badge");
   if(b)b.innerHTML=n>0?` <span style="display:inline-block;min-width:14px;padding:0 4px;border-radius:99px;background:#7C3AED;color:#fff;font-size:9px;font-weight:800;line-height:14px;vertical-align:2px">${n}</span>`:"";
@@ -1507,9 +1529,9 @@ function updateTabs(){
   if(pb)pb.innerHTML=pn>0?` <span style="display:inline-block;min-width:14px;padding:0 4px;border-radius:99px;background:#DC2626;color:#fff;font-size:9px;font-weight:800;line-height:14px;vertical-align:2px">${pn}</span>`:"";
 }
 function updateNavTitle(){
-  const t={day:`${S.day} de ${MONTHS[S.month]}`,month:`${MONTHS[S.month]} ${S.year}`,annual:String(S.year),week:()=>{const w=getWeekDates(S.weekOffset);return`${w[0].getDate()} – ${w[6].getDate()} ${MONTHS[w[6].getMonth()]}`;},matriz:"Matriz de Eisenhower",review:"🔍 Revisão",props:"📨 Propostas",cmd:"🚩 Comandantes",network:"👥 Network",loans:"📦 Empréstimos",backup:"💾 Backup"};
+  const t={espera:'Pendências dos outros',day:`${S.day} de ${MONTHS[S.month]}`,month:`${MONTHS[S.month]} ${S.year}`,annual:String(S.year),week:()=>{const w=getWeekDates(S.weekOffset);return`${w[0].getDate()} – ${w[6].getDate()} ${MONTHS[w[6].getMonth()]}`;},matriz:"Matriz de Eisenhower",review:"🔍 Revisão",props:"📨 Propostas",cmd:"🚩 Comandantes",network:"👥 Network",loans:"📦 Empréstimos",backup:"💾 Backup"};
   const v=t[S.view];document.getElementById("nav-title").textContent=typeof v==="function"?v():(v||"");
-  const noNav=S.view==='matriz'||S.view==='loans'||S.view==='backup'||S.view==='network'||S.view==='review'||S.view==='props'||S.view==='cmd';
+  const noNav=S.view==='espera'||S.view==='matriz'||S.view==='loans'||S.view==='backup'||S.view==='network'||S.view==='review'||S.view==='props'||S.view==='cmd';
   document.querySelectorAll('.nav-row .nav-btn[onclick*="navPrev"],.nav-row .nav-btn[onclick*="navNext"]').forEach(b=>b.style.visibility=noNav?'hidden':'visible');
 }
 
@@ -1585,6 +1607,81 @@ function desfazerRemanejo(){
   S.lastMove=null;persist();render();
 }
 
+
+// ─── PENDÊNCIAS DOS OUTROS (o que depende de alguém entregar) ─────────────────
+function espBadgeHtml(t){
+  const x=t&&t.espera;if(!x||x.recebida||t.done)return"";
+  const h=todayISO(),atr=x.cobrar&&x.cobrar<h,hj=x.cobrar===h;
+  return`<span style="color:${atr?"#DC2626":hj?"#EA580C":"#B45309"};font-weight:700">⏳ ${x.quem?esc(x.quem):"aguardando"}${x.cobrar?" · cobrar "+(hj?"hoje":fmtDate(x.cobrar)):""}</span>`;
+}
+function esperaItens(){
+  const r=[];
+  (S.tasks||[]).forEach(t=>{const x=t.espera;if(x&&!x.recebida&&!t.done)r.push({tipo:"t",id:t.id,quem:x.quem||"",texto:x.o||t.title,ctx:x.o?"Tarefa: "+t.title:"Tarefa",cobrar:x.cobrar||""});});
+  msLista().forEach(m=>(m.etapas||[]).forEach(e=>{if(e.dono==="outro"&&!e.feita)r.push({tipo:"m",id:e.id,mid:m.id,quem:e.quem||"",texto:e.texto,ctx:"Missão: "+m.titulo,cobrar:e.cobrar||""});}));
+  return r;
+}
+function esperaAtrasadas(){const h=todayISO();return esperaItens().filter(i=>i.cobrar&&i.cobrar<=h).length;}
+function esperaAcharItem(tipo,id,mid){
+  if(tipo==="t")return S.tasks.find(t=>t.id===id);
+  const m=msLista().find(x=>x.id===mid);return m?(m.etapas||[]).find(x=>x.id===id):null;
+}
+function esperaRecebi(tipo,id,mid){
+  if(tipo==="t"){const t=S.tasks.find(x=>x.id===id);if(t&&t.espera){t.espera.recebida=true;t.espera.recebidaEm=todayISO();}}
+  else{const e=esperaAcharItem("m",id,mid);if(e){e.feita=true;e.feitaEm=todayISO();}}
+  persist();renderEspera();updateTabs();
+}
+function esperaData(tipo,id,mid,dias){
+  const d=addInterval(todayISO(),"daily",dias);
+  if(tipo==="t"){const t=S.tasks.find(x=>x.id===id);if(t&&t.espera)t.espera.cobrar=d;}
+  else{const e=esperaAcharItem("m",id,mid);if(e)e.cobrar=d;}
+  persist();renderEspera();updateTabs();
+}
+function esperaEditar(tipo,id,mid){
+  if(tipo==="t"){editTask(id);return;}
+  espEditarEtapa(mid,id);
+}
+function espEditarEtapa(mid,eid){
+  const e=esperaAcharItem("m",eid,mid);if(!e)return;
+  msModal(`<div style="font-size:16px;font-weight:800;color:#1E293B;margin-bottom:12px">⏳ Aguardando retorno</div>
+    <div style="${MS_LB}">O que preciso receber</div><input id="ep-txt" type="text" value="${esc(e.texto)}" style="${MS_IN}"/>
+    <div style="${MS_LB}">Quem deve entregar</div><input id="ep-quem" list="esp-pessoas2" type="text" value="${esc(e.quem||"")}" style="${MS_IN}"/><datalist id="esp-pessoas2">${(S.people||[]).filter(x=>!x.excluida).map(x=>`<option value="${esc(x.nome)}">`).join("")}</datalist>
+    <div style="${MS_LB}">Cobrar em</div><input id="ep-cob" type="date" value="${e.cobrar||""}" style="${MS_IN}"/>
+    ${msBotoes("Salvar","espSalvarEtapa("+mid+","+eid+")")}`);
+}
+function espSalvarEtapa(mid,eid){
+  const e=esperaAcharItem("m",eid,mid);if(!e)return;
+  const tx=document.getElementById("ep-txt").value.trim();if(tx)e.texto=tx;
+  e.quem=document.getElementById("ep-quem").value.trim();e.cobrar=document.getElementById("ep-cob").value;
+  persist();msFechar();render();if(S.view==="espera")renderEspera();updateTabs();
+}
+function renderEspera(){
+  const el=document.getElementById("view-espera");if(!el)return;
+  const h=todayISO(),itens=esperaItens();
+  const rec=[];(S.tasks||[]).forEach(t=>{const x=t.espera;if(x&&x.recebida&&x.recebidaEm&&x.recebidaEm>=addInterval(h,"daily",-14))rec.push({q:x.quem,t:x.o||t.title,d:x.recebidaEm});});
+  msLista().forEach(m=>(m.etapas||[]).forEach(e=>{if(e.dono==="outro"&&e.feita&&e.feitaEm&&e.feitaEm>=addInterval(h,"daily",-14))rec.push({q:e.quem,t:e.texto,d:e.feitaEm});}));
+  if(!itens.length&&!rec.length){el.innerHTML=`<div class="empty"><p style="font-size:2rem;margin:0">⏳</p><p>Nada aguardando de outras pessoas.<br>Em uma tarefa, preencha "Aguardando de alguém"; em uma missão, crie uma etapa com "Outro (aguardando retorno)".</p></div>`;return;}
+  const rank=i=>i.cobrar?(i.cobrar<h?0:i.cobrar===h?1:2):3;
+  const grupos={};itens.forEach(i=>{const k=(i.quem||"Sem responsável definido").trim()||"Sem responsável definido";(grupos[k]=grupos[k]||[]).push(i);});
+  const ordem=Object.keys(grupos).sort((a,b)=>Math.min(...grupos[a].map(x=>rank(x)*1e6+(x.cobrar?+x.cobrar.replace(/-/g,""):0)))-Math.min(...grupos[b].map(x=>rank(x)*1e6+(x.cobrar?+x.cobrar.replace(/-/g,""):0))));
+  const dias=(d)=>Math.round((new Date(d+"T00:00")-new Date(h+"T00:00"))/864e5);
+  const cor=(i)=>!i.cobrar?["#64748B","sem data para cobrar"]:i.cobrar<h?["#DC2626","cobrança atrasada "+(-dias(i.cobrar))+" dia(s) · era "+fmtDate(i.cobrar)]:i.cobrar===h?["#EA580C","cobrar hoje"]:["#2563EB","cobrar em "+fmtDate(i.cobrar)+" (em "+dias(i.cobrar)+" dia(s))"];
+  const btn='font-size:11.5px;font-weight:700;padding:6px 10px;border-radius:10px;border:1.5px solid #E2E8F0;background:#fff;color:#334155';
+  el.innerHTML=`<div style="font-size:12px;color:#64748B;margin-bottom:12px;line-height:1.5">${itens.length} pendência(s) de ${ordem.length} pessoa(s). "Recebi" encerra; "Cobrei" marca nova data de cobrança.</div>`+
+  ordem.map(q=>`<div style="border:1.5px solid #E2E8F0;border-radius:16px;background:#fff;margin-bottom:10px;overflow:hidden">
+    <div style="padding:9px 14px;background:#F8FAFC;font-size:12.5px;font-weight:800;color:#1E293B;border-bottom:1px solid #F1F5F9">👤 ${esc(q)} <span style="font-weight:600;color:#94A3B8">· ${grupos[q].length}</span></div>
+    ${grupos[q].sort((a,b)=>rank(a)-rank(b)||(a.cobrar||"9").localeCompare(b.cobrar||"9")).map(i=>{const c=cor(i);return`<div style="padding:10px 14px;border-top:1px solid #F8FAFC">
+      <div style="font-size:13px;font-weight:700;color:#1E293B">${esc(i.texto)}</div>
+      <div style="font-size:11px;color:#94A3B8;margin-top:1px">${esc(i.ctx)}</div>
+      <div style="font-size:11.5px;font-weight:700;color:${c[0]};margin:4px 0 8px">${c[1]}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button onclick="esperaRecebi('${i.tipo}',${i.id},${i.mid||0})" style="${btn};border-color:#86EFAC;color:#15803D">✅ Recebi</button>
+        <button onclick="esperaData('${i.tipo}',${i.id},${i.mid||0},3)" style="${btn}">📣 Cobrei (+3 dias)</button>
+        <button onclick="esperaData('${i.tipo}',${i.id},${i.mid||0},7)" style="${btn}">+7 dias</button>
+        <button onclick="esperaEditar('${i.tipo}',${i.id},${i.mid||0})" style="${btn}">📝 Editar</button>
+      </div></div>`;}).join("")}</div>`).join("")+
+  (rec.length?`<details style="margin-top:6px"><summary style="font-size:12px;font-weight:700;color:#64748B;cursor:pointer">Recebidas nos últimos 14 dias (${rec.length})</summary>${rec.sort((a,b)=>b.d.localeCompare(a.d)).map(r=>`<div style="font-size:12px;color:#64748B;padding:5px 2px">✅ ${esc(r.t)}${r.q?" · "+esc(r.q):""} · ${fmtDate(r.d)}</div>`).join("")}</details>`:"");
+}
+
 // ─── MISSÕES (pedidos que chegam fragmentados, com etapas suas e de outros) ───
 let _msBloco=false,_msAbertas=new Set(),_msConcl=false;
 function msLista(){return S.missoes||[];}
@@ -1637,7 +1734,7 @@ function msEtapaModal(mid,eid){
       <select id="ms-prio" style="${MS_IN}"><option value="ui">🔴 Fazer agora (urgente e importante)</option><option value="iu">🟡 Planejar (importante)</option><option value="uni">🟢 Delegar (urgente, não importante)</option><option value="nn">⚪ Adiar ou eliminar</option></select>
     </div>
     <div id="ms-outro" style="display:none">
-      <div style="${MS_LB}">Quem (opcional)</div><input id="ms-quem" type="text" style="${MS_IN}"/>
+      <div style="${MS_LB}">Quem (opcional)</div><input id="ms-quem" list="esp-pessoas2" type="text" style="${MS_IN}"/><datalist id="esp-pessoas2">${(S.people||[]).filter(x=>!x.excluida).map(x=>`<option value="${esc(x.nome)}">`).join("")}</datalist>
       <div style="${MS_LB}">Cobrar em (opcional)</div><input id="ms-cob" type="date" style="${MS_IN}"/>
     </div>
     ${msBotoes("Salvar","msSalvarEtapa("+mid+","+(eid||0)+")")}`);
@@ -1722,6 +1819,7 @@ function msLigarProposta(pid,task){
 function msCobrancas(){
   const hoje=todayISO(),r=[];
   msLista().forEach(m=>(m.etapas||[]).forEach(e=>{if(e.dono==="outro"&&!e.feita&&e.cobrar)r.push({m,e,d:e.cobrar<hoje?hoje:e.cobrar});}));
+  (S.tasks||[]).forEach(t=>{const x=t.espera;if(x&&!x.recebida&&!t.done&&x.cobrar)r.push({m:null,e:{texto:x.o||t.title,quem:x.quem,cobrar:x.cobrar},d:x.cobrar<hoje?hoje:x.cobrar,task:t});});
   return r;
 }
 function msCartao(m){
@@ -1747,7 +1845,7 @@ function msCartao(m){
       <input type="checkbox" ${feita?"checked":""} ${chk} style="margin-top:3px;width:17px;height:17px;flex:none"/>
       <div style="flex:1;min-width:0;font-size:12.5px;color:#1E293B;${feita?"text-decoration:line-through;color:#94A3B8":""}">${esc(e.texto)}<div style="font-size:10.5px;color:#94A3B8;text-decoration:none">${info}</div></div>
       ${e.dono==="eu"&&t?`<button onclick="editTask(${t.id})" style="font-size:12px;color:#64748B;flex:none">📝</button>`:""}
-      ${e.dono==="outro"&&!feita?`<button onclick="msEtapaModal(${m.id},${e.id})" style="font-size:11px;font-weight:700;color:#2B6CB0;flex:none">▶ minha vez</button>`:""}
+      ${e.dono==="outro"&&!feita?`<button onclick="espEditarEtapa(${m.id},${e.id})" style="font-size:12px;color:#64748B;flex:none" title="Quem e quando cobrar">📝</button><button onclick="msEtapaModal(${m.id},${e.id})" style="font-size:11px;font-weight:700;color:#2B6CB0;flex:none">▶ minha vez</button>`:""}
       <button onclick="msRemoverEtapa(${m.id},${e.id})" style="font-size:12px;color:#CBD5E1;flex:none">✕</button></div>`;
   }).join("");
   return`<div id="ms-card-${m.id}" style="border:1.5px solid #C4B5FD;border-radius:14px;background:#fff;margin-bottom:8px;overflow:hidden">${cab}
@@ -1805,7 +1903,7 @@ function renderDay(){
     return c[0]||null;
   };
   const upcoming=[...S.tasks.filter(t=>!t.done).map(t=>({t,ev:proxEv(t)})).filter(x=>x.ev),
-    ...msCobrancas().map(c=>({t:{id:null,title:"Cobrar: "+c.e.texto+(c.e.quem?" ("+c.e.quem+")":"")},ev:{d:c.d,h:"",tipo:"cobr"},click:"_msBloco=true;_msAbertas.add("+c.m.id+");render()"}))]
+    ...msCobrancas().map(c=>({t:{id:null,title:"Cobrar: "+c.e.texto+(c.e.quem?" ("+c.e.quem+")":"")},ev:{d:c.d,h:"",tipo:"cobr"},click:c.m?"_msBloco=true;_msAbertas.add("+c.m.id+");render()":"setView('espera')"}))]
     .sort((a,b)=>(a.ev.d+(a.ev.h||"99:99")).localeCompare(b.ev.d+(b.ev.h||"99:99"))).slice(0,5);
   const prazosHtml=upcoming.length?`<div style="margin:14px 16px 0;background:#fff;border:1px solid #E2E8F0;border-radius:16px;overflow:hidden">
     <div style="padding:10px 14px 8px;font-size:11px;font-weight:800;color:#64748B;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid #F1F5F9">Próximos compromissos e prazos</div>
@@ -1862,6 +1960,7 @@ function renderDay(){
       const carried=wasCarriedFrom(t,ds);
       const deadlineMeta=t.deadline&&t.deadline!==t.plannedDate&&!dBadge?`⏰ ${fmtDate(t.deadline)}${t.deadlineTime?" "+t.deadlineTime:""}`:""
       const isDeadlineToday=t.deadline===ds&&!t.done;
+      const espBadge=espBadgeHtml(t);
       const delegBadge=t.delegate?`<span class="deleg-badge${isDeadlineToday?" due-today":""}">👤 ${esc(t.delegate)}${isDeadlineToday?" · hoje!":""}</span>`:"";
       const peopleBadge=peopleBadgeHtml(t);
       const carryBadge=carried?`<span style="font-size:11px;color:#F59E0B;font-weight:600">↻ desde ${fmtDate(t.plannedDate)}</span>`:"";
@@ -1880,7 +1979,7 @@ function renderDay(){
           </div>
           ${dBadge||deadlineMeta||t.notes||delegBadge||carryBadge||peopleBadge?`<div class="tl-meta">
             ${delegBadge}
-            ${peopleBadge}
+            ${peopleBadge}${espBadge}
             ${carryBadge}
             ${dBadge?`<span class="tl-deadline" style="color:${dBadge.color}">${dBadge.text}</span>`:deadlineMeta?`<span class="tl-deadline" style="color:#94A3B8">${deadlineMeta}</span>`:""}
             ${t.notes?`<span>${esc(t.notes)}</span>`:""}
@@ -2152,7 +2251,7 @@ function taskRowHtml(t){
         <span style="color:${p.color};font-weight:700">${p.short}</span>
         ${t.projectRef?`<span style="color:#2B6CB0;font-weight:700">🗂️ ${esc(t.projectRef.titulo)}</span>`:""}
         ${t.delegate?`<span class="deleg-badge${isDeadlineToday?" due-today":""}">👤 ${esc(t.delegate)}${isDeadlineToday?" · hoje!":""}</span>`:""}
-        ${peopleBadgeHtml(t)}
+        ${peopleBadgeHtml(t)}${espBadgeHtml(t)}
         ${carried?`<span style="color:#F59E0B;font-weight:600">↻ desde ${fmtDate(t.plannedDate)}</span>`:""}
         ${t.plannedDate?`<span style="color:#94A3B8">📅 ${fmtDate(t.plannedDate)}${t.plannedTime?" "+t.plannedTime:""}</span>`:""}
         ${dBadge?`<span style="color:${dBadge.color};font-weight:700">${dBadge.text}</span>`:t.deadline?`<span style="color:#64748B">⏰ ${fmtDate(t.deadline)}</span>`:""}
@@ -2184,9 +2283,10 @@ function setView(v){
   S.view=v;
   if(v!=='matriz')S.weekOffset=0;
   // Show/hide special full-page views
-  const isSpecial=v==='loans'||v==='backup'||v==='review'||v==='props'||v==='cmd';
+  const isSpecial=v==='espera'||v==='loans'||v==='backup'||v==='review'||v==='props'||v==='cmd';
   document.getElementById('content').style.display=isSpecial?'none':'block';
   document.getElementById('view-loans').style.display=v==='loans'?'block':'none';
+  document.getElementById('view-espera').style.display=v==='espera'?'block':'none';
   document.getElementById('view-backup').style.display=v==='backup'?'block':'none';
   document.getElementById('view-review').style.display=v==='review'?'block':'none';
   document.getElementById('view-props').style.display=v==='props'?'block':'none';
@@ -2195,6 +2295,7 @@ function setView(v){
   document.getElementById('fab-mini').style.display=isSpecial?'none':'flex';
   updateTabs();
   updateNavTitle();
+  if(v==='espera'){renderEspera();return;}
   if(v==='loans'){renderLoans();return;}
   if(v==='backup'){renderBridgeStatus();return;}
   if(v==='review'){renderReview();return;}
@@ -2416,6 +2517,8 @@ function openTaskModal(task=null){
   document.getElementById("t-notes").value=task?task.notes||"":"";
   document.getElementById("t-done-date").value=task?task.doneDate||"":"";
   document.getElementById("t-delegate").value=task?task.delegate||"":"";
+  {const es=(task&&task.espera)||{};document.getElementById("t-esp-quem").value=es.quem||"";document.getElementById("t-esp-o").value=es.o||"";document.getElementById("t-esp-cob").value=es.cobrar||"";
+   document.getElementById("esp-pessoas").innerHTML=(S.people||[]).filter(x=>!x.excluida).map(x=>`<option value="${esc(x.nome)}">`).join("");}
   const recurVal=task?task.recurrence||"":"";
   document.getElementById("recur-grid").innerHTML=buildRecurGrid(recurVal);
   document.getElementById("recur-count-field").style.display=recurVal?"block":"none";
@@ -2498,13 +2601,17 @@ function saveTask(){
     recurrence:_selRecur,recurrenceCount,
     personIds:[..._selPeople],
   };
+  {const q=document.getElementById("t-esp-quem").value.trim(),o=document.getElementById("t-esp-o").value.trim(),c=document.getElementById("t-esp-cob").value;
+   const ant=(S.editingTask&&S.editingTask.espera)||null;
+   if(q||o||c)task.espera={quem:q,o:o,cobrar:c,recebida:ant&&ant.quem===q&&ant.o===o?!!ant.recebida:false,recebidaEm:ant&&ant.recebida?ant.recebidaEm||"":""};}
   if(S.editingTask){
-    S.tasks=S.tasks.map(t=>t.id===task.id?task:t);
+    const nova=Object.assign({},S.editingTask,task);if(!task.espera)delete nova.espera;
+    S.tasks=S.tasks.map(t=>t.id===nova.id?nova:t);
   } else {
     S.tasks=[...S.tasks,task];
     if(task.recurrence)generateRecurrences(task,recurrenceCount);
   }
-  persist();closeTaskModal();render();
+  persist();closeTaskModal();render();if(S.view==='espera')renderEspera();updateTabs();
 }
 function deleteTaskFromModal(){
   if(!S.editingTask)return;
