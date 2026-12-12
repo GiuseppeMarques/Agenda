@@ -288,7 +288,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.19.0</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.20.0</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
@@ -1113,6 +1113,39 @@ function renderProps(){
 }
 
 // ─── COMANDANTES (banco de dados dos convites + trocas de comando) ───
+// Estrutura (batalhão, companhia, pelotão) por município. [bbm, cia, pel, certeza]
+// certeza 1 = vem de documento do CBMSC; 0 = inferido pela região (aparece com "?" para conferir)
+const ESTR={
+"Alfredo Wagner":[10,2,1,1],"Palhoça":[10,2,0,1],"Rancho Queimado":[10,2,1,1],"Santo Amaro da Imperatriz":[10,2,0,0],
+"Canelinha":[10,3,0,0],"São João Batista":[10,3,1,0],
+"Trombudo Central":[15,1,1,1],"Pouso Redondo":[15,2,1,1],"Ituporanga":[15,1,3,1],
+"Timbó":[3,2,1,1],"Benedito Novo":[3,2,1,1],"Rio dos Cedros":[3,2,0,0],
+"Anita Garibaldi":[5,1,4,1],"Otacílio Costa":[5,1,2,1],"São Joaquim":[5,2,0,0],"Bom Retiro":[5,0,0,1],
+"Imbituba":[8,2,0,1],"Laguna":[8,2,2,1],"Garopaba":[8,2,3,0],"Orleans":[8,3,0,1],"Jaguaruna":[8,1,0,0],
+"Pinhalzinho":[6,2,0,1],"Itá":[6,0,0,1],"Modelo":[6,0,0,1],"Palmitos":[6,0,0,1],"Maravilha":[6,0,0,0],
+"Monte Carlo":[2,0,0,1],"Rio das Antas":[2,0,0,1],"Santa Cecília":[2,0,0,1],"Tangará":[2,0,0,1],
+"Içara":[4,2,0,1],"Cocal do Sul":[4,0,0,1],"Passo de Torres":[4,0,0,0],
+"Garuva":[7,0,0,1],"Itapoá":[7,0,3,1],"Barra Velha":[7,3,0,1],"Balneário Piçarras":[7,0,1,1],"Navegantes":[7,2,0,0],
+"Mafra":[9,3,0,0],"Papanduva":[9,0,0,0],"Irineópolis":[9,0,0,0],"Três Barras":[9,0,0,0],"Porto União":[9,2,0,0],"Matos Costa":[9,0,0,0],
+"Capinzal":[11,2,0,0],"Piratuba":[11,0,0,0],"Catanduvas":[11,0,0,0],
+"Itapiranga":[12,0,0,0],"Anchieta":[12,0,0,0],"Guaraciaba":[12,0,0,0],"São José do Cedro":[12,0,0,0],
+"Camboriú":[13,0,3,0],"Xaxim":[14,3,0,0]
+};
+function cmdNum(x){const m=/(\d+)/.exec(String(x==null?"":x));return m?+m[1]:0;}
+function cmdEstr(u){
+  const un=u.unidade||"";
+  let m=/^(\d+)º BBM/.exec(un);if(m)return{tipo:"bbm",b:+m[1]};
+  if(/CBMSC|Comando-Geral/i.test(un))return{tipo:"cg"};
+  const e=ESTR[u.cidade]||[0,0,0,0];
+  let b=cmdNum(u.batalhao)||e[0],c=cmdNum(u.cia)||e[1],p=cmdNum(u.pelotao)||e[2];
+  const ok=(u.batalhao?1:e[3]);
+  let seat=0;
+  m=/^(\d+)ª Cia/.exec(un);if(m){seat=+m[1];if(!c)c=seat;}
+  m=/^(\d+)º Pelot/.exec(un);if(m&&!p)p=+m[1];
+  return{tipo:"u",b:b,c:c,p:p,ok:ok,seat:seat};
+}
+let _cmdAb={};
+function cmdTog(k){_cmdAb[k]=!_cmdAb[k];renderCmd(true);}
 let cmdBusca="";
 function cmdRank(u){u=(u||"").toLowerCase();if(/cmdo|comando-geral|cbmsc/.test(u))return 0;if(/bbm/.test(u))return 1;if(/cia/.test(u))return 2;if(/pelot/.test(u))return 3;if(/gbm/.test(u))return 4;return 5;}
 function cmdBuscar(v){cmdBusca=v||"";renderCmd(true);}
@@ -1126,8 +1159,40 @@ function renderCmd(keepFocus){
   const trocas=(D.trocas||[]).slice().sort((a,b)=>(a.data||"9999").localeCompare(b.data||"9999")).filter(t=>!q||[t.unidade,t.cidade,t.de,t.para].join(" ").toLowerCase().indexOf(q)>=0);
   const futuras=trocas.filter(t=>(t.data||"9999")>=hoje),passadas=trocas.filter(t=>(t.data||"9999")<hoje).reverse();
   const cardT=t=>`<div style="background:#fff;border:1.5px solid #FDE68A;border-radius:14px;padding:10px 12px;margin-bottom:8px;font-size:12.5px;line-height:1.5;color:#334155"><div style="font-weight:800;color:#78350F">🚩 ${esc(t.unidade||"")}${t.cidade?" · "+esc(t.cidade):""}</div><div>${t.de?esc(t.de)+" → ":""}<b>${esc(t.para||"")}</b></div><div style="font-size:11px;color:#94A3B8">${t.data?"a partir de "+fmtBR(t.data):"data não informada"}${t.fonte?" · "+esc(t.fonte):""}</div></div>`;
-  const us=D.unidades.filter(casa).sort((a,b)=>cmdRank(a.unidade)-cmdRank(b.unidade)||(a.unidade||"").localeCompare(b.unidade||"","pt-BR",{numeric:true})||(a.cidade||"").localeCompare(b.cidade||"","pt-BR"));
-  const cardU=u=>`<div style="background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:10px 12px;margin-bottom:8px;font-size:12.5px;line-height:1.5;color:#334155"><div style="font-weight:800;color:#1E293B">${esc(u.unidade||"")}${u.cidade?" · "+esc(u.cidade):""}</div><div>${esc(u.comandante||"")}</div>${u.futuro&&u.futuro.comandante?`<div style="font-size:11.5px;color:#B45309;font-weight:700">🚩 a partir de ${u.futuro.data?fmtBR(u.futuro.data):"data a confirmar"}: ${esc(u.futuro.comandante)}</div>`:""}<div style="font-size:10.5px;color:#94A3B8">${u.anterior?"Anterior: "+esc(u.anterior)+" · ":""}${u.fonte?esc(u.fonte)+" · ":""}${u.atualizadoEm?"atualizado em "+fmtBR(u.atualizadoEm):""}</div></div>`;
+  const us=D.unidades.filter(casa).sort((a,b)=>(a.cidade||"").localeCompare(b.cidade||"","pt-BR"));
+  const cardU=u=>{const e=cmdEstr(u);const tag=(e.tipo==="u"&&e.p&&!/Pelot/.test(u.unidade||""))?` <span style="font-size:10.5px;color:#94A3B8;font-weight:600">· ${e.p}º Pel</span>`:"";const duv=(e.tipo==="u"&&e.b&&!e.ok)?` <span title="Estrutura inferida pela região, confira" style="font-size:10.5px;color:#B45309;font-weight:800">?</span>`:"";return`<div style="background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:10px 12px;margin-bottom:8px;font-size:12.5px;line-height:1.5;color:#334155"><div style="font-weight:800;color:#1E293B">${esc(u.unidade||"")}${u.cidade?" · "+esc(u.cidade):""}${tag}${duv}</div><div>${esc(u.comandante||"")}</div>${u.futuro&&u.futuro.comandante?`<div style="font-size:11.5px;color:#B45309;font-weight:700">🚩 a partir de ${u.futuro.data?fmtBR(u.futuro.data):"data a confirmar"}: ${esc(u.futuro.comandante)}</div>`:""}<div style="font-size:10.5px;color:#94A3B8">${u.anterior?"Anterior: "+esc(u.anterior)+" · ":""}${u.fonte?esc(u.fonte)+" · ":""}${u.atualizadoEm?"atualizado em "+fmtBR(u.atualizadoEm):""}</div></div>`;};
+  // monta a arvore: batalhão > companhia > unidades
+  const T={},semB=[];let cg=null;
+  const bbm=b=>T[b]||(T[b]={cmd:null,cias:{},solto:[]});
+  us.forEach(u=>{const e=cmdEstr(u);
+    if(e.tipo==="cg"){cg=u;return;}
+    if(e.tipo==="bbm"){bbm(e.b).cmd=u;return;}
+    if(!e.b){semB.push(u);return;}
+    const B=bbm(e.b);
+    if(e.c){const C=B.cias[e.c]||(B.cias[e.c]={seat:null,itens:[]});if(e.seat&&!C.seat)C.seat=u;else C.itens.push(u);}
+    else B.solto.push(u);
+  });
+  const abre=k=>q?true:!!_cmdAb[k];
+  const cab=(k,tit,sub,n,nivel)=>`<div onclick="cmdTog('${k}')" style="display:flex;align-items:center;gap:8px;padding:${nivel?8:11}px 12px;cursor:pointer;background:${nivel?"#F8FAFC":"#fff"};border:1px solid #E2E8F0;border-radius:12px;margin-bottom:6px"><span style="font-size:12px;color:#94A3B8">${abre(k)?"▾":"▸"}</span><div style="flex:1;min-width:0"><div style="font-size:${nivel?12.5:13.5}px;font-weight:800;color:#1E293B">${tit}</div>${sub?`<div style="font-size:11.5px;color:#64748B">${sub}</div>`:""}</div><span style="font-size:11px;font-weight:700;color:#94A3B8;flex:none">${n}</span></div>`;
+  const bn=Object.keys(T).map(Number).sort((a,b)=>a-b);
+  const blocos=bn.map(b=>{
+    const B=T[b],k="b"+b,cn=Object.keys(B.cias).map(Number).sort((x,y)=>x-y);
+    const nUn=B.solto.length+cn.reduce((a,c)=>a+B.cias[c].itens.length+(B.cias[c].seat?1:0),0);
+    const sub=B.cmd?esc(B.cmd.comandante||"")+(B.cmd.cidade?" · "+esc(B.cmd.cidade):""):"comandante não informado";
+    let corpo="";
+    if(abre(k)){
+      if(B.cmd)corpo+=cardU(B.cmd);
+      cn.forEach(c=>{const C=B.cias[c],kc=k+"c"+c,nn=C.itens.length+(C.seat?1:0);
+        const sc=C.seat?esc(C.seat.comandante||"")+(C.seat.cidade?" · "+esc(C.seat.cidade):""):"";
+        corpo+=`<div style="margin-left:10px">${cab(kc,c+"ª Cia",sc,nn+" un.",1)}${abre(kc)?`<div style="margin-left:10px">${C.seat?cardU(C.seat):""}${C.itens.map(cardU).join("")}</div>`:""}</div>`;
+      });
+      if(B.solto.length)corpo+=`<div style="margin-left:10px"><div style="font-size:10.5px;font-weight:800;color:#94A3B8;margin:4px 0 6px;letter-spacing:.04em">SEM COMPANHIA DEFINIDA</div>${B.solto.map(cardU).join("")}</div>`;
+    }
+    return`<div style="margin-bottom:6px">${cab(k,b+"º BBM",sub,nUn+" un.",0)}${corpo?`<div style="margin-left:10px">${corpo}</div>`:""}</div>`;
+  }).join("");
+  const semHtml=semB.length?`<div style="margin-bottom:6px">${cab("sem","Sem batalhão definido","unidades que ainda não foram classificadas",semB.length,0)}${abre("sem")?`<div style="margin-left:10px">${semB.map(cardU).join("")}</div>`:""}</div>`:"";
+  const cgHtml=cg?cardU(cg):"";
+  const lista=cgHtml+blocos+semHtml;
   const foco=document.activeElement&&document.activeElement.id==="cmd-q";
   el.innerHTML=`<div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:4px">🚩 Comandantes e trocas de comando</div>
   <div style="font-size:11.5px;color:#64748B;line-height:1.5;margin-bottom:10px">Banco montado pelo Claude a partir dos convites e notas do e-mail do comando. ${D.unidades.length} unidades${D.atualizadoEm?" · atualizado em "+fmtBR(String(D.atualizadoEm).slice(0,10)):""}.</div>
@@ -1135,7 +1200,8 @@ function renderCmd(keepFocus){
   ${futuras.length?`<div style="font-size:11px;font-weight:800;color:#94A3B8;margin:2px 0 6px;letter-spacing:.04em">TROCAS PREVISTAS (${futuras.length})</div>`+futuras.map(cardT).join(""):""}
   ${passadas.length?`<details style="margin:8px 0"><summary style="font-size:11px;font-weight:800;color:#94A3B8;letter-spacing:.04em;cursor:pointer;margin-bottom:6px">TROCAS JÁ OCORRIDAS (${passadas.length})</summary>${passadas.map(cardT).join("")}</details>`:""}
   <div style="font-size:11px;font-weight:800;color:#94A3B8;margin:10px 0 6px;letter-spacing:.04em">COMANDANTES ATUAIS (${us.length})</div>
-  ${us.length?us.map(cardU).join(""):'<div style="padding:14px;text-align:center;font-size:12px;color:#94A3B8">Nada encontrado.</div>'}
+  ${us.length?lista:'<div style="padding:14px;text-align:center;font-size:12px;color:#94A3B8">Nada encontrado.</div>'}
+  <div style="font-size:10.5px;color:#94A3B8;line-height:1.5;margin-top:8px">Batalhão, companhia e pelotão vêm de documentos do CBMSC. O "?" marca o que foi deduzido pela região e precisa de conferência.</div>
   <div style="height:14px"></div>`;
   if(foco||keepFocus){const i=document.getElementById("cmd-q");if(i){i.focus();const n=i.value.length;try{i.setSelectionRange(n,n);}catch(e){}}}
 }
