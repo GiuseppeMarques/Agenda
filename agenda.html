@@ -288,10 +288,9 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.25.1</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.25.2</div>
     <div class="tabs">
       <button class="tab active" data-view="cal" id="tab-cal" onclick="calMenu(event)">Hoje ▾</button>
-      <button class="tab" data-view="annual" onclick="setView('annual')">Ano</button>
       <button class="tab" data-view="matriz" onclick="setView('matriz')">Matriz<span id="matriz-badge"></span></button>
       <button class="tab" data-view="espera" onclick="setView('espera')" title="Pendências dos outros">⏳<span id="espera-badge"></span></button>
       <button class="tab" data-view="props" onclick="setView('props')">📨<span id="props-badge"></span></button>
@@ -360,7 +359,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.25.1</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.25.2</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -1520,15 +1519,15 @@ function calMenu(ev){
   const b=document.getElementById("tab-cal").getBoundingClientRect();
   m=document.createElement("div");m.id="cal-menu";
   m.style.cssText="position:fixed;z-index:9998;left:"+Math.max(8,b.left)+"px;top:"+(b.bottom+2)+"px;background:#fff;border:1px solid #E2E8F0;border-radius:14px;box-shadow:0 8px 24px rgba(15,23,42,.18);overflow:hidden;min-width:130px";
-  m.innerHTML=[["day","Hoje"],["week","Semana"],["month","Mês"]].map(o=>`<button onclick="calEscolher('${o[0]}','${o[1]}')" style="display:block;width:100%;text-align:left;padding:12px 16px;font-size:13px;font-weight:${S.view===o[0]?800:600};color:#1E293B;background:${S.view===o[0]?"#F1F5F9":"#fff"};border-bottom:1px solid #F1F5F9">${o[1]}</button>`).join("");
+  m.innerHTML=[["day","Hoje"],["week","Semana"],["month","Mês"],["annual","Ano"]].map(o=>`<button onclick="calEscolher('${o[0]}','${o[1]}')" style="display:block;width:100%;text-align:left;padding:12px 16px;font-size:13px;font-weight:${S.view===o[0]?800:600};color:#1E293B;background:${S.view===o[0]?"#F1F5F9":"#fff"};border-bottom:1px solid #F1F5F9">${o[1]}</button>`).join("");
   document.body.appendChild(m);
   setTimeout(()=>document.addEventListener("click",function f(){const x=document.getElementById("cal-menu");if(x)x.remove();document.removeEventListener("click",f);}),0);
 }
 function calEscolher(v,l){_calLast=l;const m=document.getElementById("cal-menu");if(m)m.remove();setView(v);}
 function updateTabs(){
-  const _calV=["day","week","month"].includes(S.view);
+  const _calV=["day","week","month","annual"].includes(S.view);
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t.dataset.view==="cal"?_calV:t.dataset.view===S.view));
-  const _tc=document.getElementById("tab-cal");if(_tc)_tc.textContent=({day:"Hoje",week:"Semana",month:"Mês"}[S.view]||_calLast)+" ▾";
+  const _tc=document.getElementById("tab-cal");if(_tc)_tc.textContent=({day:"Hoje",week:"Semana",month:"Mês",annual:"Ano"}[S.view]||_calLast)+" ▾";
   const _en=esperaAtrasadas(),_eb=document.getElementById("espera-badge");
   if(_eb)_eb.innerHTML=_en>0?` <span style="display:inline-block;min-width:14px;padding:0 4px;border-radius:99px;background:#EA580C;color:#fff;font-size:9px;font-weight:800;line-height:14px;vertical-align:2px">${_en}</span>`:"";
   const n=inboxCount();
