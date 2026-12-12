@@ -288,7 +288,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.20.0</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.21.0</div>
     <div class="tabs">
       <button class="tab active" data-view="day" onclick="setView('day')">Hoje</button>
       <button class="tab" data-view="week" onclick="setView('week')">Semana</button>
@@ -361,7 +361,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.18.1</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.21.0</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -1020,6 +1020,29 @@ function mailLoteDia(data){
   pend.forEach(m=>{S.mailDec[m.id]={acao:m.arquivado?"visto":"arquivar",em:new Date().toISOString(),status:"pedido",assunto:m.assunto||""};});
   persist();updateTabs();render();renderProps();if(dentro)mailEnviar();
 }
+function relMissoesDia(d){
+  const props=(S.propostas||[]).filter(p=>p&&p.id&&p.origem&&p.origem.data===d.data);
+  const mails=[];(d.grupos||[]).forEach(g=>(g.emails||[]).forEach(m=>mails.push(m)));
+  const dec=S.mailDec||{};
+  const tar=mails.filter(m=>dec[m.id]&&dec[m.id].acao==="tarefa");
+  const cont={arquivar:0,visto:0,caixa:0};mails.forEach(m=>{const x=dec[m.id];if(x&&cont[x.acao]!=null)cont[x.acao]++;});
+  const nDec=cont.arquivar+cont.visto+cont.caixa;
+  if(!props.length&&!tar.length&&!nDec)return"";
+  const PR={inbox:"Caixa de Entrada",ui:"Fazer agora",iu:"Planejar"};
+  const linha=(ico,tit,dest,cor)=>`<div style="padding:7px 0;border-top:1px solid #F1F5F9;font-size:12px;line-height:1.4"><div style="color:#1E293B;font-weight:700">${ico} ${esc(tit)}</div><div style="color:${cor};font-size:11.5px;font-weight:700;margin-top:2px">${dest}</div></div>`;
+  const itens=props.map(p=>{const x=(S.propDec||{})[p.id];
+    if(!x)return linha("⏳",p.titulo||"","Aguardando a sua decisão em Propostas","#B45309");
+    if(x.decisao==="recusada")return linha("❌",p.titulo||"","Recusada"+(x.em?" em "+fmtBR(x.em.slice(0,10)):""),"#B91C1C");
+    if(x.missaoId){const m=(S.missoes||[]).find(k=>String(k.id)===String(x.missaoId));const et=m?(m.etapas||[]):[];const f=et.filter(e=>e.feita).length;
+      return linha("✅",p.titulo||"","Aprovada como missão"+(m?" · "+f+" de "+et.length+" etapas feitas":" · missão removida"),"#15803D");}
+    const t=(S.tasks||[]).find(k=>k.id===x.taskId);
+    const dest="Aprovada"+(x.dataEscolhida?" para "+fmtBR(x.dataEscolhida):" sem data")+" · "+(PR[x.prioridade]||x.prioridade||"Caixa de Entrada")+(t&&t.done?" · ✔️ concluída":(t?"":" · tarefa removida"));
+    return linha("✅",p.titulo||"",dest,"#15803D");}).join("")
+    +tar.map(m=>linha("✉️",(m.cidade?m.cidade+(m.tipo?" · "+m.tipo:""):(m.assunto||m.id)),"Virou tarefa a partir do e-mail","#15803D")).join("");
+  const resumo=[cont.arquivar?cont.arquivar+" arquivado(s)":"",cont.visto?cont.visto+" visto(s)":"",cont.caixa?cont.caixa+" mantido(s) na caixa":""].filter(Boolean).join(" · ");
+  const n=props.length+tar.length;
+  return`<details data-k="m:${esc(d.data)}" style="background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:8px 10px;margin-bottom:10px"><summary style="font-size:12.5px;font-weight:800;color:#1E293B;cursor:pointer">🎯 Missões do dia e destino${n?" ("+n+")":""}</summary>${resumo?`<div style="font-size:11.5px;color:#64748B;margin-top:6px">E-mails: ${resumo}</div>`:""}${itens||'<div style="font-size:11.5px;color:#94A3B8;margin-top:6px">Nenhuma missão neste dia.</div>'}</details>`;
+}
 function relHtml(){
   const R=(S.relatorios||[]).slice().sort((a,b)=>(b.data||"").localeCompare(a.data||""));
   if(!R.length)return"";
@@ -1059,14 +1082,15 @@ function relHtml(){
     const nPend=rb.blocos.reduce((n,b)=>n+b.emails.filter(m=>!(S.mailDec||{})[m.id]).length,0);
     return`<details data-k="d:${esc(d.data)}" ${aberto?"open":""} style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:14px;padding:10px 12px;margin-bottom:10px">
     <summary style="font-size:13px;font-weight:800;color:#1E293B;cursor:pointer">📋 ${fmtBR(d.data)}${d.acao?` · <span style="color:#DC2626">${d.acao} pedem ação</span>`:""}${d.total?` · ${d.total} e-mails`:""} · ${nPend} a ver</summary>
-    <div style="margin-top:10px"><button onclick="relLer('${esc(d.data)}')" style="width:100%;padding:11px;border-radius:12px;border:1.5px solid #15803D;background:#fff;color:#15803D;font-size:13px;font-weight:800;margin-bottom:8px">✔️ Já li este relatório: fechar</button>${nPend>1?`<button onclick="mailLoteDia('${esc(d.data)}')" style="width:100%;padding:11px;border-radius:12px;border:none;background:#15803D;color:#fff;font-size:13px;font-weight:800;margin-bottom:10px">🧹 Já vi tudo: limpar o dia (menos o que pede ação)</button>`:""}${strip}${html||'<div style="font-size:12px;color:#15803D">Tudo decidido neste dia. 👍</div>'}</div></details>`;};
+    <div style="margin-top:10px"><button onclick="relLer('${esc(d.data)}')" style="width:100%;padding:11px;border-radius:12px;border:1.5px solid #15803D;background:#fff;color:#15803D;font-size:13px;font-weight:800;margin-bottom:8px">✔️ Já li este relatório: fechar</button>${nPend>1?`<button onclick="mailLoteDia('${esc(d.data)}')" style="width:100%;padding:11px;border-radius:12px;border:none;background:#15803D;color:#fff;font-size:13px;font-weight:800;margin-bottom:10px">🧹 Já vi tudo: limpar o dia (menos o que pede ação)</button>`:""}${strip}${relMissoesDia(d)}${html||'<div style="font-size:12px;color:#15803D">Tudo decidido neste dia. 👍</div>'}</div></details>`;};
   const rs=Object.keys(S.mailDec||{}).map(id=>Object.assign({id},S.mailDec[id])).sort((a,b)=>(b.em||"").localeCompare(a.em||"")).slice(0,30);
   const nome={arquivar:"📥 Arquivar",tarefa:"✅ Virou tarefa",caixa:"📌 Mantido na caixa",visto:"✔️ Visto"};
   const resolv=rs.length?`<details data-k="resolvidos" style="background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:10px 12px;margin-bottom:8px"><summary style="font-size:12.5px;font-weight:800;color:#64748B;cursor:pointer">✔️ Já resolvidos (${rs.length})</summary><div style="margin-top:6px">${rs.map(r=>`<div style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:11.5px;color:#475569;border-top:1px dashed #F1F5F9"><span style="flex:1;min-width:0;line-height:1.4">${esc(r.assunto||r.id)}<br><span style="color:#94A3B8">${nome[r.acao]||r.acao}${r.status==="feito"?" · feito pelo Claude":(r.acao==="arquivar"||r.acao==="tarefa"?" · aguardando o Claude":"")}</span></span><button onclick="mailDesfazer('${esc(r.id)}')" style="flex-shrink:0;padding:5px 8px;border-radius:9px;border:1.5px solid #CBD5E1;background:#fff;font-size:11px;font-weight:700;color:#334155">↩️ Desfazer</button></div>`).join("")}</div></details>`:"";
   const lidos=R.filter(d=>((S.relLido||{})[d.data]||{}).__em&&!relBlocos(d).blocos.length);
   const lidosHtml=lidos.length?`<details data-k="lidos" style="background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:10px 12px;margin-bottom:8px"><summary style="font-size:12.5px;font-weight:800;color:#64748B;cursor:pointer">📖 Relatórios lidos (${lidos.length})</summary>${lidos.map(d=>`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;font-size:12px;color:#475569;border-top:1px dashed #F1F5F9"><span style="flex:1">${fmtBR(d.data)} · lido ${new Date(S.relLido[d.data].__em).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}</span><button onclick="relReabrir('${esc(d.data)}')" style="padding:5px 8px;border-radius:9px;border:1.5px solid #CBD5E1;background:#fff;font-size:11px;font-weight:700;color:#334155">↩️ Reabrir</button></div>`).join("")}</details>`:"";
   const tudoLido=R.length&&R.every(d=>((S.relLido||{})[d.data]||{}).__em&&!relBlocos(d).blocos.length);
-  return`<div style="font-size:11px;font-weight:800;color:#94A3B8;margin:2px 0 6px;letter-spacing:.04em">RELATÓRIO DOS E-MAILS</div>`+(tudoLido?'<div style="background:#ECFDF5;border:1.5px solid #A7F3D0;border-radius:14px;padding:12px;margin-bottom:10px;font-size:13px;font-weight:700;color:#065F46">✅ Tudo lido. Só aparece o que chegar de novo.</div>':"")+R.map((d,i)=>dia(d,i===0)).join("")+lidosHtml+resolv+`<div style="height:10px"></div>`;
+  return`<div style="font-size:11px;font-weight:800;color:#94A3B8;margin:2px 0 6px;letter-spacing:.04em">RELATÓRIO DOS E-MAILS</div>`+(tudoLido?'<div style="background:#ECFDF5;border:1.5px solid #A7F3D0;border-radius:14px;padding:12px;margin-bottom:10px;font-size:13px;font-weight:700;color:#065F46">✅ Tudo lido. Só aparece o que chegar de novo.</div>':"")+(function(){const dias=R.map(d=>dia(d,false)).join("");const nPend=R.reduce((n,d)=>n+relBlocos(d).blocos.reduce((a,b)=>a+b.emails.filter(m=>!(S.mailDec||{})[m.id]).length,0),0);
+    return`<details data-k="rel-todos" style="background:#fff;border:1.5px solid #E2E8F0;border-radius:14px;padding:10px 12px;margin-bottom:10px"><summary style="font-size:13.5px;font-weight:800;color:#1E293B;cursor:pointer">📋 Relatórios dos dias (${R.length}) · ${nPend} a ver</summary><div style="margin-top:10px">${dias}${lidosHtml}</div></details>`;})()+resolv+`<div style="height:10px"></div>`;
 }
 const DETS={};
 function renderProps(){
