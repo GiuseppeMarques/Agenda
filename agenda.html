@@ -288,7 +288,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.26.1</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.27.0</div>
     <div class="tabs">
       <button class="tab active" data-view="cal" id="tab-cal" onclick="calMenu(event)">Hoje ▾</button>
       <button class="tab" data-view="matriz" onclick="setView('matriz')">Matriz<span id="matriz-badge"></span></button>
@@ -359,7 +359,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.26.1</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.27.0</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -1370,7 +1370,7 @@ function deadlineBadge(t,ds){
 
 // Tasks for a given date (inclui pendências carregadas automaticamente)
 function tasksForDate(ds){
-  return S.tasks.filter(t=>t.done?(t.plannedDate===ds||t.deadline===ds||t.doneDate===ds):isPendingCarriedOn(t,ds));
+  return semCobrancaDupla(S.tasks.filter(t=>t.done?(t.plannedDate===ds||t.deadline===ds||t.doneDate===ds):isPendingCarriedOn(t,ds)));
 }
 function uiOrdem(a,b){
   const ao=a.ord==null?1e9:a.ord,bo=b.ord==null?1e9:b.ord;
@@ -1620,18 +1620,28 @@ function desfazerRemanejo(){
 
 // ─── PENDÊNCIAS DOS OUTROS (o que depende de alguém entregar) ─────────────────
 function esperaSync(){
-  const h=todayISO();
-  const proc=(obj,quem,texto,cobrar,pendente,ctx)=>{
-    const tk=obj.cobId?(S.tasks||[]).find(x=>x.id===obj.cobId):null;
-    if(!pendente||!cobrar){if(tk&&!tk.done)S.tasks=S.tasks.filter(x=>x.id!==tk.id);if(!pendente){delete obj.cobId;delete obj.cobData;}return;}
-    const tit="📣 Cobrar "+(quem||"retorno")+": "+texto;
-    if(tk&&!tk.done){tk.title=tit;tk.plannedDate=cobrar;tk.priority="iu";obj.cobData=cobrar;return;}
-    if(!obj.cobId||obj.cobData!==cobrar){
-      const n={id:Date.now()+Math.floor(Math.random()*100000),title:tit,priority:"iu",plannedDate:cobrar,plannedTime:"",deadline:"",deadlineTime:"",month:cobrar.slice(0,7),done:false,doneDate:"",notes:"Cobrança prevista automaticamente. "+ctx,delegate:"",recurrence:"",recurrenceCount:0,personIds:[],cobranca:true};
+  const proc=(obj,key,quem,texto,cobrar,pendente,ctx)=>{
+    const tit="↩️ Retorno: cobrar "+(quem||"retorno")+" · "+texto;
+    const leg="📣 Cobrar "+(quem||"retorno")+": "+texto;
+    const todos=(S.tasks||[]).filter(x=>x.cobranca&&(x.cobKey===key||(!x.cobKey&&(x.id===obj.cobId||(x.title===leg&&(x.notes||"").endsWith(ctx))))));
+    const pend=todos.filter(x=>!x.done);
+    const tirar=(lista)=>{if(lista.length){const ids=new Set(lista.map(x=>x.id));S.tasks=S.tasks.filter(x=>!ids.has(x.id));}};
+    if(!pendente||!cobrar){tirar(pend);if(!pendente){delete obj.cobId;delete obj.cobData;}return;}
+    if(pend.length){
+      const keep=pend.find(x=>x.id===obj.cobId)||pend[0];
+      tirar(pend.filter(x=>x!==keep));
+      keep.title=tit;keep.plannedDate=cobrar;keep.priority="iu";keep.cobKey=key;keep.month=cobrar.slice(0,7);
+      obj.cobId=keep.id;obj.cobData=cobrar;return;}
+    if(obj.cobData!==cobrar){
+      const n={id:Date.now()+Math.floor(Math.random()*100000),title:tit,priority:"iu",plannedDate:cobrar,plannedTime:"",deadline:"",deadlineTime:"",month:cobrar.slice(0,7),done:false,doneDate:"",notes:"Cobrança prevista automaticamente. "+ctx,delegate:"",recurrence:"",recurrenceCount:0,personIds:[],cobranca:true,cobKey:key};
       S.tasks=[...S.tasks,n];obj.cobId=n.id;obj.cobData=cobrar;}
   };
-  (S.tasks||[]).slice().forEach(t=>{const x=t.espera;if(x)proc(x,x.quem,x.o||t.title,x.cobrar,!x.recebida&&!t.done,"Tarefa: "+t.title);});
-  msLista().forEach(m=>(m.etapas||[]).forEach(e=>{if(e.dono==="outro")proc(e,e.quem,e.texto,e.cobrar,!e.feita,"Missão: "+m.titulo);}));
+  (S.tasks||[]).slice().forEach(t=>{const x=t.espera;if(x)proc(x,"t"+t.id,x.quem,x.o||t.title,x.cobrar,!x.recebida&&!t.done,"Tarefa: "+t.title);});
+  msLista().forEach(m=>(m.etapas||[]).forEach(e=>{if(e.dono==="outro")proc(e,"m"+m.id+"_"+e.id,e.quem,e.texto,e.cobrar,!e.feita,"Missão: "+m.titulo);}));
+}
+function semCobrancaDupla(lista){
+  const ids=new Set(lista.map(t=>t.id));
+  return lista.filter(t=>!(t.cobranca&&t.cobKey&&t.cobKey[0]==="t"&&ids.has(Number(t.cobKey.slice(1)))));
 }
 function espAtrasoTxt(cobrar,rec,prazo){
   const dd=(a,b)=>Math.round((new Date(a+"T00:00")-new Date(b+"T00:00"))/864e5);const o=[];
@@ -1643,7 +1653,7 @@ function espBadgeHtml(t){
   const x=t&&t.espera;if(x&&x.recebida&&x.recebidaEm)return`<span style="color:#15803D;font-weight:700">✅ recebido${x.quem?" de "+esc(x.quem):""} em ${fmtDate(x.recebidaEm)}</span>`;
   if(!x||x.recebida||t.done)return"";
   const h=todayISO(),atr=x.cobrar&&x.cobrar<h,hj=x.cobrar===h;
-  return`<span style="color:${atr?"#DC2626":hj?"#EA580C":"#B45309"};font-weight:700">⏳ ${x.quem?esc(x.quem):"aguardando"}${x.cobrar?" · cobrar "+(hj?"hoje":fmtDate(x.cobrar)):""}</span>`;
+  return`<span style="color:${atr?"#DC2626":hj?"#EA580C":"#B45309"};font-weight:700">↩️ Retorno de ${x.quem?esc(x.quem):"alguém"}${x.cobrar?" · cobrar "+(hj?"hoje":fmtDate(x.cobrar)):""}</span>`;
 }
 function esperaItens(){
   const r=[];
@@ -2131,12 +2141,12 @@ function diaBase(ds){
   const hoje=todayISO();
   // cada tarefa aparece uma única vez na semana/mês: no dia em que pretendo fazer (ou no prazo, se não houver)
   const ef=t=>(t.plannedDate&&(!t.deadline||t.plannedDate<=t.deadline))?t.plannedDate:(t.deadline||t.plannedDate||"");
-  return S.tasks.filter(t=>{
+  return semCobrancaDupla(S.tasks.filter(t=>{
     if(t.done)return (t.doneDate||ef(t))===ds;
     if(ds<hoje)return false;
     if(ds===hoje)return !!ef(t)&&ef(t)<=hoje;
     return ef(t)===ds;
-  });
+  }));
 }
 function diaTarefas(dstr){return diaBase(dstr).filter(t=>S.showDone?true:!t.done).sort(ordenaDia);}
 function diaHtml(dstr,lista){
@@ -2646,7 +2656,7 @@ function saveTask(){
   {const q=document.getElementById("t-esp-quem").value.trim(),o=document.getElementById("t-esp-o").value.trim(),c=document.getElementById("t-esp-cob").value;
    const ant=(S.editingTask&&S.editingTask.espera)||null;
    if((q||o||c)&&!(ant&&ant.quem!==undefined))task.priority="iu";
-   if(q||o||c)task.espera={quem:q,o:o,cobrar:c,recebida:ant&&ant.quem===q&&ant.o===o?!!ant.recebida:false,recebidaEm:ant&&ant.recebida?ant.recebidaEm||"":""};}
+   if(q||o||c)task.espera=Object.assign({},ant||{},{quem:q,o:o,cobrar:c,recebida:ant&&ant.quem===q&&ant.o===o?!!ant.recebida:false,recebidaEm:ant&&ant.recebida?ant.recebidaEm||"":""});}
   if(S.editingTask){
     const nova=Object.assign({},S.editingTask,task);if(!task.espera)delete nova.espera;
     S.tasks=S.tasks.map(t=>t.id===nova.id?nova:t);
