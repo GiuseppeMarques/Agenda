@@ -288,7 +288,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.24.0</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.25.0</div>
     <div class="tabs">
       <button class="tab active" data-view="cal" id="tab-cal" onclick="calMenu(event)">Hoje ▾</button>
       <button class="tab" data-view="annual" onclick="setView('annual')">Ano</button>
@@ -360,7 +360,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.24.0</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.25.0</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -452,8 +452,8 @@ textarea{resize:none;}
     <div class="modal-body">
       <div class="field"><label>Título</label><input id="t-title" type="text" placeholder="Nome da tarefa…"/></div>
       <div class="field"><label>Prioridade</label><div class="priority-grid" id="prio-grid"></div></div>
-      <div class="field"><label>📅 Pretendo fazer</label><div class="row2"><input id="t-planned-date" type="date"/><input id="t-planned-time" type="time" class="time"/></div></div>
-      <div class="field"><label>⏰ Prazo limite</label><div class="row2"><input id="t-deadline" type="date"/><input id="t-deadline-time" type="time" class="time"/></div></div>
+      <div class="field"><label>📅 Pretendo fazer</label><div class="row2"><input id="t-planned-date" type="date" onchange="_plAuto=false"/><input id="t-planned-time" type="time" class="time"/></div></div>
+      <div class="field"><label>⏰ Prazo limite <span style="font-weight:400;color:#94A3B8;font-size:10.5px">(vencimento; "Pretendo fazer" sugere 30% do tempo antes)</span></label><div class="row2"><input id="t-deadline" type="date" onchange="plAutoDeadline()"/><input id="t-deadline-time" type="time" class="time"/></div></div>
       <div class="field"><label>🔁 Repetir</label><div class="recur-grid" id="recur-grid"></div></div>
       <div class="field" id="recur-count-field" style="display:none">
         <label>Repetir quantas vezes?</label>
@@ -1296,6 +1296,13 @@ function importBackup(input){
 }
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
+function dataPretendo(prazo,base){
+  const b=base||todayISO();if(!prazo||prazo<=b)return b;
+  const dias=Math.round((new Date(prazo+"T00:00")-new Date(b+"T00:00"))/864e5);
+  return addInterval(b,"daily",Math.floor(dias*0.7));
+}
+let _plAuto=true;
+function plAutoDeadline(){const d=document.getElementById("t-deadline").value;if(_plAuto&&d)document.getElementById("t-planned-date").value=dataPretendo(d);}
 function todayISO(){const d=new Date();return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;}
 function p2(n){return String(n).padStart(2,"0");}
 function fmtDate(s){if(!s)return"";const[y,m,d]=s.split("-");return`${d}/${m}/${y}`;}
@@ -1648,10 +1655,10 @@ function esperaAcharItem(tipo,id,mid){
 }
 function esperaRecebi(tipo,id,mid){
   const h=todayISO();
-  if(tipo==="t"){const t=S.tasks.find(x=>x.id===id);if(t&&t.espera){t.espera.recebida=true;t.espera.recebidaEm=h;t.priority="iu";t.plannedDate=(t.deadline&&t.deadline>h)?t.deadline:h;}}
+  if(tipo==="t"){const t=S.tasks.find(x=>x.id===id);if(t&&t.espera){t.espera.recebida=true;t.espera.recebidaEm=h;t.priority="iu";t.plannedDate=dataPretendo(t.deadline,h);}}
   else{const m=msLista().find(x=>x.id===mid),e=esperaAcharItem("m",id,mid);
     if(e&&m&&!e.feita){e.feita=true;e.feitaEm=h;e.recebidaEm=h;
-      const tt=msNovaTarefaEtapa(m,"Dar andamento: "+e.texto+(e.quem?" (retorno de "+e.quem+")":""),(m.prazo&&m.prazo>h)?m.prazo:h,"","iu");
+      const tt=msNovaTarefaEtapa(m,"Dar andamento: "+e.texto+(e.quem?" (retorno de "+e.quem+")":""),dataPretendo(m.prazo,h),"","iu");
       m.etapas=[...(m.etapas||[]),{id:Date.now(),texto:tt.title,dono:"eu",taskId:tt.id,feita:false}];_msAbertas.add(m.id);}}
   persist();if(S.view==="espera")renderEspera();else render();updateTabs();
 }
@@ -1755,7 +1762,7 @@ function msEtapaModal(mid,eid){
     <select id="ms-dono" onchange="msDono()" style="${MS_IN}"><option value="eu">Eu</option><option value="outro">Outro (aguardando retorno)</option><option value="check">Item de checklist (conferir e anotar)</option></select>`}
     <div id="ms-check" style="display:none"><div style="${MS_LB}">Grupo (opcional)</div><input id="ms-grp" type="text" placeholder="Ex.: Viaturas" style="${MS_IN}"/></div>
     <div id="ms-eu">
-      <div style="display:flex;gap:8px"><div style="flex:1.4"><div style="${MS_LB}">Fazer em</div><input id="ms-data" type="date" value="${todayISO()}" style="${MS_IN}"/></div>
+      <div style="display:flex;gap:8px"><div style="flex:1.4"><div style="${MS_LB}">Fazer em</div><input id="ms-data" type="date" value="${dataPretendo(m.prazo)}" style="${MS_IN}"/></div>
       <div style="flex:1"><div style="${MS_LB}">Horário</div><input id="ms-hora" type="time" style="${MS_IN}"/></div></div>
       <div style="${MS_LB}">Classificação</div>
       <select id="ms-prio" style="${MS_IN}"><option value="ui">🔴 Fazer agora (urgente e importante)</option><option value="iu">🟡 Planejar (importante)</option><option value="uni">🟢 Delegar (urgente, não importante)</option><option value="nn">⚪ Adiar ou eliminar</option></select>
@@ -2541,6 +2548,7 @@ function openTaskModal(task=null){
   document.getElementById("t-planned-date").value=task?task.plannedDate||"":S.view==="day"?selDS():"";
   document.getElementById("t-planned-time").value=task?task.plannedTime||"":"";
   document.getElementById("t-deadline").value=task?task.deadline||"":"";
+  _plAuto=!task||!task.plannedDate;
   document.getElementById("t-deadline-time").value=task?task.deadlineTime||"":"";
   document.getElementById("t-notes").value=task?task.notes||"":"";
   document.getElementById("t-done-date").value=task?task.doneDate||"":"";
@@ -2616,6 +2624,7 @@ function saveTask(){
   if(!title)return;
   const recurCountRaw=parseInt(document.getElementById("t-recur-count").value,10);
   const recurrenceCount=_selRecur?Math.min(52,Math.max(1,recurCountRaw||12)):0;
+  if(!document.getElementById("t-planned-date").value&&document.getElementById("t-deadline").value)document.getElementById("t-planned-date").value=dataPretendo(document.getElementById("t-deadline").value);
   const task={
     id:S.editingTask?S.editingTask.id:Date.now(),title,priority:_selPrio,
     plannedDate:document.getElementById("t-planned-date").value,
