@@ -288,7 +288,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.22.0</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.23.0</div>
     <div class="tabs">
       <button class="tab active" data-view="cal" id="tab-cal" onclick="calMenu(event)">Hoje ▾</button>
       <button class="tab" data-view="annual" onclick="setView('annual')">Ano</button>
@@ -360,7 +360,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.22.0</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.23.0</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -1609,15 +1609,22 @@ function desfazerRemanejo(){
 
 
 // ─── PENDÊNCIAS DOS OUTROS (o que depende de alguém entregar) ─────────────────
+function espAtrasoTxt(cobrar,rec,prazo){
+  const dd=(a,b)=>Math.round((new Date(a+"T00:00")-new Date(b+"T00:00"))/864e5);const o=[];
+  if(cobrar){const n=dd(rec,cobrar);o.push(n>0?n+" dia(s) depois da data de cobrança":n<0?(-n)+" dia(s) antes da data de cobrança":"na data de cobrança");}
+  if(prazo){const n=dd(rec,prazo);o.push(n>0?"⚠️ "+n+" dia(s) após o prazo":n<0?"folga de "+(-n)+" dia(s) até o prazo":"no dia do prazo");}
+  return o.join(" · ");
+}
 function espBadgeHtml(t){
-  const x=t&&t.espera;if(!x||x.recebida||t.done)return"";
+  const x=t&&t.espera;if(x&&x.recebida&&x.recebidaEm)return`<span style="color:#15803D;font-weight:700">✅ recebido${x.quem?" de "+esc(x.quem):""} em ${fmtDate(x.recebidaEm)}</span>`;
+  if(!x||x.recebida||t.done)return"";
   const h=todayISO(),atr=x.cobrar&&x.cobrar<h,hj=x.cobrar===h;
   return`<span style="color:${atr?"#DC2626":hj?"#EA580C":"#B45309"};font-weight:700">⏳ ${x.quem?esc(x.quem):"aguardando"}${x.cobrar?" · cobrar "+(hj?"hoje":fmtDate(x.cobrar)):""}</span>`;
 }
 function esperaItens(){
   const r=[];
-  (S.tasks||[]).forEach(t=>{const x=t.espera;if(x&&!x.recebida&&!t.done)r.push({tipo:"t",id:t.id,quem:x.quem||"",texto:x.o||t.title,ctx:x.o?"Tarefa: "+t.title:"Tarefa",cobrar:x.cobrar||""});});
-  msLista().forEach(m=>(m.etapas||[]).forEach(e=>{if(e.dono==="outro"&&!e.feita)r.push({tipo:"m",id:e.id,mid:m.id,quem:e.quem||"",texto:e.texto,ctx:"Missão: "+m.titulo,cobrar:e.cobrar||""});}));
+  (S.tasks||[]).forEach(t=>{const x=t.espera;if(x&&!x.recebida&&!t.done)r.push({tipo:"t",id:t.id,quem:x.quem||"",texto:x.o||t.title,ctx:x.o?"Tarefa: "+t.title:"Tarefa",cobrar:x.cobrar||"",prazo:t.deadline||""});});
+  msLista().forEach(m=>(m.etapas||[]).forEach(e=>{if(e.dono==="outro"&&!e.feita)r.push({tipo:"m",id:e.id,mid:m.id,quem:e.quem||"",texto:e.texto,ctx:"Missão: "+m.titulo,cobrar:e.cobrar||"",prazo:m.prazo||""});}));
   return r;
 }
 function esperaAtrasadas(){const h=todayISO();return esperaItens().filter(i=>i.cobrar&&i.cobrar<=h).length;}
@@ -1626,9 +1633,13 @@ function esperaAcharItem(tipo,id,mid){
   const m=msLista().find(x=>x.id===mid);return m?(m.etapas||[]).find(x=>x.id===id):null;
 }
 function esperaRecebi(tipo,id,mid){
-  if(tipo==="t"){const t=S.tasks.find(x=>x.id===id);if(t&&t.espera){t.espera.recebida=true;t.espera.recebidaEm=todayISO();}}
-  else{const e=esperaAcharItem("m",id,mid);if(e){e.feita=true;e.feitaEm=todayISO();}}
-  persist();renderEspera();updateTabs();
+  const h=todayISO();
+  if(tipo==="t"){const t=S.tasks.find(x=>x.id===id);if(t&&t.espera){t.espera.recebida=true;t.espera.recebidaEm=h;t.priority="ui";if(!t.plannedDate||t.plannedDate>h){t.plannedDate=h;}t.espera.virouUrgenteEm=h;}}
+  else{const m=msLista().find(x=>x.id===mid),e=esperaAcharItem("m",id,mid);
+    if(e&&m&&!e.feita){e.feita=true;e.feitaEm=h;e.recebidaEm=h;
+      const tt=msNovaTarefaEtapa(m,"Dar andamento: "+e.texto+(e.quem?" (retorno de "+e.quem+")":""),h,"","ui");
+      m.etapas=[...(m.etapas||[]),{id:Date.now(),texto:tt.title,dono:"eu",taskId:tt.id,feita:false}];_msAbertas.add(m.id);}}
+  persist();if(S.view==="espera")renderEspera();else render();updateTabs();
 }
 function esperaData(tipo,id,mid,dias){
   const d=addInterval(todayISO(),"daily",dias);
@@ -1657,8 +1668,8 @@ function espSalvarEtapa(mid,eid){
 function renderEspera(){
   const el=document.getElementById("view-espera");if(!el)return;
   const h=todayISO(),itens=esperaItens();
-  const rec=[];(S.tasks||[]).forEach(t=>{const x=t.espera;if(x&&x.recebida&&x.recebidaEm&&x.recebidaEm>=addInterval(h,"daily",-14))rec.push({q:x.quem,t:x.o||t.title,d:x.recebidaEm});});
-  msLista().forEach(m=>(m.etapas||[]).forEach(e=>{if(e.dono==="outro"&&e.feita&&e.feitaEm&&e.feitaEm>=addInterval(h,"daily",-14))rec.push({q:e.quem,t:e.texto,d:e.feitaEm});}));
+  const rec=[];(S.tasks||[]).forEach(t=>{const x=t.espera;if(x&&x.recebida&&x.recebidaEm&&x.recebidaEm>=addInterval(h,"daily",-14))rec.push({q:x.quem,t:x.o||t.title,d:x.recebidaEm,a:espAtrasoTxt(x.cobrar,x.recebidaEm,t.deadline)});});
+  msLista().forEach(m=>(m.etapas||[]).forEach(e=>{if(e.dono==="outro"&&e.feita&&e.feitaEm&&e.feitaEm>=addInterval(h,"daily",-14))rec.push({q:e.quem,t:e.texto,d:e.feitaEm,a:espAtrasoTxt(e.cobrar,e.feitaEm,m.prazo)});}));
   if(!itens.length&&!rec.length){el.innerHTML=`<div class="empty"><p style="font-size:2rem;margin:0">⏳</p><p>Nada aguardando de outras pessoas.<br>Em uma tarefa, preencha "Aguardando de alguém"; em uma missão, crie uma etapa com "Outro (aguardando retorno)".</p></div>`;return;}
   const rank=i=>i.cobrar?(i.cobrar<h?0:i.cobrar===h?1:2):3;
   const grupos={};itens.forEach(i=>{const k=(i.quem||"Sem responsável definido").trim()||"Sem responsável definido";(grupos[k]=grupos[k]||[]).push(i);});
@@ -1672,14 +1683,16 @@ function renderEspera(){
     ${grupos[q].sort((a,b)=>rank(a)-rank(b)||(a.cobrar||"9").localeCompare(b.cobrar||"9")).map(i=>{const c=cor(i);return`<div style="padding:10px 14px;border-top:1px solid #F8FAFC">
       <div style="font-size:13px;font-weight:700;color:#1E293B">${esc(i.texto)}</div>
       <div style="font-size:11px;color:#94A3B8;margin-top:1px">${esc(i.ctx)}</div>
-      <div style="font-size:11.5px;font-weight:700;color:${c[0]};margin:4px 0 8px">${c[1]}</div>
+      <div style="font-size:11.5px;font-weight:700;color:${c[0]};margin:4px 0 2px">${c[1]}</div>
+      ${i.prazo?`<div style="font-size:11px;font-weight:700;color:${i.prazo<h||(i.cobrar&&i.cobrar>i.prazo)?"#DC2626":"#64748B"};margin-bottom:2px">${i.prazo<h?"⚠️ prazo vencido em ":i.cobrar&&i.cobrar>i.prazo?"⚠️ a cobrança passa do prazo de ":"prazo "}${fmtDate(i.prazo)}</div>`:""}
+      <div style="font-size:10.5px;color:#94A3B8;margin-bottom:8px">🟡 Importante, não urgente · vira 🔴 urgente e importante quando você marcar "Recebi"</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <button onclick="esperaRecebi('${i.tipo}',${i.id},${i.mid||0})" style="${btn};border-color:#86EFAC;color:#15803D">✅ Recebi</button>
         <button onclick="esperaData('${i.tipo}',${i.id},${i.mid||0},3)" style="${btn}">📣 Cobrei (+3 dias)</button>
         <button onclick="esperaData('${i.tipo}',${i.id},${i.mid||0},7)" style="${btn}">+7 dias</button>
         <button onclick="esperaEditar('${i.tipo}',${i.id},${i.mid||0})" style="${btn}">📝 Editar</button>
       </div></div>`;}).join("")}</div>`).join("")+
-  (rec.length?`<details style="margin-top:6px"><summary style="font-size:12px;font-weight:700;color:#64748B;cursor:pointer">Recebidas nos últimos 14 dias (${rec.length})</summary>${rec.sort((a,b)=>b.d.localeCompare(a.d)).map(r=>`<div style="font-size:12px;color:#64748B;padding:5px 2px">✅ ${esc(r.t)}${r.q?" · "+esc(r.q):""} · ${fmtDate(r.d)}</div>`).join("")}</details>`:"");
+  (rec.length?`<details style="margin-top:6px"><summary style="font-size:12px;font-weight:700;color:#64748B;cursor:pointer">Recebidas nos últimos 14 dias (${rec.length})</summary>${rec.sort((a,b)=>b.d.localeCompare(a.d)).map(r=>`<div style="font-size:12px;color:#64748B;padding:5px 2px">✅ ${esc(r.t)}${r.q?" · "+esc(r.q):""} · recebido em ${fmtDate(r.d)}${r.a?`<div style="font-size:11px;color:#94A3B8;margin-left:18px">${r.a}</div>`:""}</div>`).join("")}</details>`:"");
 }
 
 // ─── MISSÕES (pedidos que chegam fragmentados, com etapas suas e de outros) ───
@@ -1761,6 +1774,7 @@ function msSalvarEtapa(mid,eid){
 }
 function msToggleOutro(mid,eid){
   const m=msLista().find(x=>x.id===mid);if(!m)return;const e=(m.etapas||[]).find(x=>x.id===eid);if(!e)return;
+  if(e.dono==="outro"&&!e.feita){esperaRecebi("m",eid,mid);return;}
   e.feita=!e.feita;e.feitaEm=e.feita?todayISO():"";persist();render();
 }
 function msObsModal(mid,eid){
@@ -1840,7 +1854,7 @@ function msCartao(m){
       <button onclick="msRemoverEtapa(${m.id},${e.id})" style="font-size:12px;color:#CBD5E1;flex:none">✕</button></div>`;}
     const feita=msEtapaFeita(e),t=e.dono==="eu"?msTask(e):null;
     const chk=e.dono==="eu"?(t?`onchange="toggleTask(${t.id})"`:`disabled`):`onchange="msToggleOutro(${m.id},${e.id})"`;
-    const info=e.dono==="eu"?(t?(t.plannedDate?`📅 ${fmtDate(t.plannedDate)}${t.plannedTime?" "+esc(t.plannedTime):""}`:"sem data")+" · minha":"tarefa removida"):`aguardando${e.quem?" "+esc(e.quem):""}${e.cobrar&&!feita?" · cobrar "+fmtDate(e.cobrar):""}`;
+    const info=e.dono==="outro"&&feita&&e.feitaEm?`✅ recebido${e.quem?" de "+esc(e.quem):""} em ${fmtDate(e.feitaEm)}`:e.dono==="eu"?(t?(t.plannedDate?`📅 ${fmtDate(t.plannedDate)}${t.plannedTime?" "+esc(t.plannedTime):""}`:"sem data")+" · minha":"tarefa removida"):`aguardando${e.quem?" "+esc(e.quem):""}${e.cobrar&&!feita?" · cobrar "+fmtDate(e.cobrar):""}`;
     return`<div style="display:flex;gap:8px;align-items:flex-start;padding:8px 12px;border-top:1px solid #F3E8FF">
       <input type="checkbox" ${feita?"checked":""} ${chk} style="margin-top:3px;width:17px;height:17px;flex:none"/>
       <div style="flex:1;min-width:0;font-size:12.5px;color:#1E293B;${feita?"text-decoration:line-through;color:#94A3B8":""}">${esc(e.texto)}<div style="font-size:10.5px;color:#94A3B8;text-decoration:none">${info}</div></div>
@@ -2603,6 +2617,7 @@ function saveTask(){
   };
   {const q=document.getElementById("t-esp-quem").value.trim(),o=document.getElementById("t-esp-o").value.trim(),c=document.getElementById("t-esp-cob").value;
    const ant=(S.editingTask&&S.editingTask.espera)||null;
+   if((q||o||c)&&!(ant&&ant.quem!==undefined))task.priority="iu";
    if(q||o||c)task.espera={quem:q,o:o,cobrar:c,recebida:ant&&ant.quem===q&&ant.o===o?!!ant.recebida:false,recebidaEm:ant&&ant.recebida?ant.recebidaEm||"":""};}
   if(S.editingTask){
     const nova=Object.assign({},S.editingTask,task);if(!task.espera)delete nova.espera;
