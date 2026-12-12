@@ -288,7 +288,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.25.2</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.26.0</div>
     <div class="tabs">
       <button class="tab active" data-view="cal" id="tab-cal" onclick="calMenu(event)">Hoje ▾</button>
       <button class="tab" data-view="matriz" onclick="setView('matriz')">Matriz<span id="matriz-badge"></span></button>
@@ -359,7 +359,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.25.2</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.26.0</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -1342,10 +1342,12 @@ function isPendingCarriedOn(t,ds){
   const start=taskStartDate(t);
   if(!start||ds<start)return false;
   const todayS=todayISO();
-  if(ds<=todayS)return true; // carregada dia após dia até ser concluída
+  if(ds<todayS)return false; // não concluída: some dos dias anteriores e acompanha para hoje
+  if(ds===todayS)return true;
   if(ds===t.plannedDate||ds===t.deadline)return true; // datas futuras exatas continuam visíveis
   return false;
 }
+function vencLabel(t){const o=taskStartDate(t),h=todayISO();return (t.deadline&&t.deadline>=h&&t.deadline!==o?"⚠️ atrasada · era ":"⚠️ vencida · era ")+fmtDate(o);}
 function wasCarriedFrom(t,ds){
   if(t.done)return false;
   const start=taskStartDate(t);
@@ -1999,7 +2001,7 @@ function renderDay(){
       const espBadge=espBadgeHtml(t);
       const delegBadge=t.delegate?`<span class="deleg-badge${isDeadlineToday?" due-today":""}">👤 ${esc(t.delegate)}${isDeadlineToday?" · hoje!":""}</span>`:"";
       const peopleBadge=peopleBadgeHtml(t);
-      const carryBadge=carried?`<span style="font-size:11px;color:#F59E0B;font-weight:600">↻ desde ${fmtDate(t.plannedDate)}</span>`:"";
+      const carryBadge=carried?`<span style="font-size:11px;color:#DC2626;font-weight:700">${vencLabel(t)}</span>`:"";
       const cardCls=`${t.done?"done-card":p.id}${t.delegate?" delegated":""}${t.delegate&&isDeadlineToday?" due-today-card":""}`;
       tlHtml+=`<div class="tl-item">
         <div class="tl-time">${time?`<span>${time}</span>`:`<span class="tl-no-time">—</span>`}</div>
@@ -2129,9 +2131,10 @@ function diaBase(ds){
   const hoje=todayISO();
   return S.tasks.filter(t=>{
     if(t.done)return t.plannedDate===ds||t.deadline===ds||t.doneDate===ds;
-    if(t.plannedDate===ds||t.deadline===ds)return true;
-    // pendente atrasada aparece uma vez só, no dia de hoje (não em todos os dias anteriores)
-    return ds===hoje&&isPendingCarriedOn(t,ds)&&!(t.plannedDate>=hoje||t.deadline>=hoje);
+    // pendente: some dos dias anteriores e acompanha para hoje (marcada como vencida/atrasada)
+    if(ds<hoje)return false;
+    if(ds===hoje)return isPendingCarriedOn(t,ds);
+    return t.plannedDate===ds||t.deadline===ds;
   });
 }
 function diaTarefas(dstr){return diaBase(dstr).filter(t=>S.showDone?true:!t.done).sort(ordenaDia);}
@@ -2288,7 +2291,7 @@ function taskRowHtml(t){
         ${t.projectRef?`<span style="color:#2B6CB0;font-weight:700">🗂️ ${esc(t.projectRef.titulo)}</span>`:""}
         ${t.delegate?`<span class="deleg-badge${isDeadlineToday?" due-today":""}">👤 ${esc(t.delegate)}${isDeadlineToday?" · hoje!":""}</span>`:""}
         ${peopleBadgeHtml(t)}${espBadgeHtml(t)}
-        ${carried?`<span style="color:#F59E0B;font-weight:600">↻ desde ${fmtDate(t.plannedDate)}</span>`:""}
+        ${carried?`<span style="color:#DC2626;font-weight:700">${vencLabel(t)}</span>`:""}
         ${t.plannedDate?`<span style="color:#94A3B8">📅 ${fmtDate(t.plannedDate)}${t.plannedTime?" "+t.plannedTime:""}</span>`:""}
         ${dBadge?`<span style="color:${dBadge.color};font-weight:700">${dBadge.text}</span>`:t.deadline?`<span style="color:#64748B">⏰ ${fmtDate(t.deadline)}</span>`:""}
         ${t.recurrence?`<span style="color:#7C3AED">🔁 ${RECUR_OPTS.find(r=>r.id===t.recurrence)?.label||""}</span>`:""}

@@ -1,4 +1,4 @@
-const CACHE = 'agenda-v9';
+const CACHE = 'agenda-v10';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
