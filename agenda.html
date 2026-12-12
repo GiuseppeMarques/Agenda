@@ -288,7 +288,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.26.0</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.26.1</div>
     <div class="tabs">
       <button class="tab active" data-view="cal" id="tab-cal" onclick="calMenu(event)">Hoje ▾</button>
       <button class="tab" data-view="matriz" onclick="setView('matriz')">Matriz<span id="matriz-badge"></span></button>
@@ -359,7 +359,7 @@ textarea{resize:none;}
   <!-- BACKUP VIEW -->
   <div id="view-backup" style="display:none;padding:14px 16px 100px">
     <div style="background:#fff;border:1px solid #E2E8F0;border-radius:18px;padding:16px;margin-bottom:14px">
-      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.26.0</div>
+      <div style="font-size:10.5px;font-weight:700;color:#94A3B8;margin-bottom:8px;letter-spacing:.04em">AGENDA · v2.26.1</div>
       <div style="font-size:14px;font-weight:800;color:#1E293B;margin-bottom:6px">💾 Backup completo</div>
       <div style="font-size:12px;color:#64748B;line-height:1.6">O backup inclui todas as tarefas (com histórico e prazos), empréstimos, pessoas do Network (com os vínculos), diário (oportunidades e agradecimentos) e princípios escolhidos por dia.</div>
     </div>
@@ -384,7 +384,7 @@ textarea{resize:none;}
   <div id="view-props" style="display:none;padding:14px 16px 100px"></div>
   <div id="view-cmd" style="display:none;padding:14px 16px 100px"></div>
 
-  <button class="fab fab-mini" id="fab-mini" onclick="openMissaoModal()" title="Missão rápida">📥</button>
+  <button class="fab fab-mini" id="fab-mini" onclick="openMissaoModal()" title="Missão rápida">🧭</button>
   <button class="fab" id="fab" onclick="fabAction()">+</button>
 </div>
 
@@ -392,7 +392,7 @@ textarea{resize:none;}
 <div id="mo-missao" class="modal-overlay" style="display:none" onclick="if(event.target===this)closeMissaoModal()">
   <div class="modal-sheet">
     <div class="modal-header">
-      <div><span class="modal-title">📥 Missão rápida</span><br><span style="font-size:11px;color:#94A3B8">Anote agora, classifique depois na Matriz</span></div>
+      <div><span class="modal-title">🧭 Missão rápida</span><br><span style="font-size:11px;color:#94A3B8">Anote agora, classifique depois na Matriz</span></div>
       <button class="modal-close" onclick="closeMissaoModal()">✕</button>
     </div>
     <div class="modal-body">
@@ -2129,12 +2129,13 @@ function prioAbrev(t){return prioIdx(t)===4?"Cx":effPrio(t).short;}
 function ordenaDia(a,b){return prioIdx(a)-prioIdx(b)||(a.plannedTime||"99").localeCompare(b.plannedTime||"99");}
 function diaBase(ds){
   const hoje=todayISO();
+  // cada tarefa aparece uma única vez na semana/mês: no dia em que pretendo fazer (ou no prazo, se não houver)
+  const ef=t=>(t.plannedDate&&(!t.deadline||t.plannedDate<=t.deadline))?t.plannedDate:(t.deadline||t.plannedDate||"");
   return S.tasks.filter(t=>{
-    if(t.done)return t.plannedDate===ds||t.deadline===ds||t.doneDate===ds;
-    // pendente: some dos dias anteriores e acompanha para hoje (marcada como vencida/atrasada)
+    if(t.done)return (t.doneDate||ef(t))===ds;
     if(ds<hoje)return false;
-    if(ds===hoje)return isPendingCarriedOn(t,ds);
-    return t.plannedDate===ds||t.deadline===ds;
+    if(ds===hoje)return !!ef(t)&&ef(t)<=hoje;
+    return ef(t)===ds;
   });
 }
 function diaTarefas(dstr){return diaBase(dstr).filter(t=>S.showDone?true:!t.done).sort(ordenaDia);}
