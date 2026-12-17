@@ -70,7 +70,7 @@ textarea{resize:none;}
   .fab{right:max(20px,calc((100vw - 1280px)/2 + 20px))}
 }
 #content{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:100px;}
-#view-loans,#view-backup,#view-review,#view-props,#view-cmd{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:160px !important;}
+#view-loans,#view-backup,#view-review,#view-props,#view-cmd,#view-dados{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:160px !important;}
 
 /* Tabs */
 .tabs{display:flex;overflow-x:auto;-webkit-overflow-scrolling:touch;}
@@ -288,13 +288,14 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.29.0</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.30.0</div>
     <div class="tabs">
       <button class="tab active" data-view="cal" id="tab-cal" onclick="calMenu(event)">Hoje ▾</button>
       <button class="tab" data-view="matriz" onclick="setView('matriz')">Matriz<span id="matriz-badge"></span></button>
       <button class="tab" data-view="espera" onclick="setView('espera')" title="Pendências dos outros">⏳<span id="espera-badge"></span></button>
       <button class="tab" data-view="props" onclick="setView('props')">📨<span id="props-badge"></span></button>
       <button class="tab" data-view="cmd" onclick="setView('cmd')">🚩</button>
+      <button class="tab" data-view="dados" onclick="setView('dados')">🏛️</button>
       <button class="tab" data-view="review" onclick="setView('review')">🔍</button>
       <button class="tab" data-view="network" onclick="setView('network')">👥</button>
       <button class="tab" data-view="loans" onclick="setView('loans')">📦</button>
@@ -383,6 +384,7 @@ textarea{resize:none;}
   <div id="view-review" style="display:none;padding:14px 16px 100px"></div>
   <div id="view-props" style="display:none;padding:14px 16px 100px"></div>
   <div id="view-cmd" style="display:none;padding:14px 16px 100px"></div>
+  <div id="view-dados" style="display:none;padding:14px 16px 100px"></div>
 
   <button class="fab fab-mini" id="fab-mini" onclick="openMissaoModal()" title="Missão rápida">🧭</button>
   <button class="fab" id="fab" onclick="fabAction()">+</button>
@@ -563,7 +565,7 @@ function loadState(){
   S.loans=ls("agd_loans",[]);
   S.people=ls("agd_people",[]);
   S.lastReview=ls("agd_lastreview",null);
-  S.propostas=ls("agd_props",[]);S.propDec=ls("agd_prop_dec",{});S.propFreq=ls("agd_prop_freq","abrir");S.propLast=ls("agd_prop_last",0);S.relatorios=ls("agd_relatorios",[]);S.unarq=ls("agd_unarq",{});S.mailDec=ls("agd_maildec",{});S.relLido=ls("agd_rellido",{});S.cmd=ls("agd_cmd",null);S.lastMove=ls("agd_lastmove",null);
+  S.propostas=ls("agd_props",[]);S.propDec=ls("agd_prop_dec",{});S.propFreq=ls("agd_prop_freq","abrir");S.propLast=ls("agd_prop_last",0);S.relatorios=ls("agd_relatorios",[]);S.unarq=ls("agd_unarq",{});S.mailDec=ls("agd_maildec",{});S.relLido=ls("agd_rellido",{});S.cmd=ls("agd_cmd",null);S.dados=ls("agd_dados",null);S.lastMove=ls("agd_lastmove",null);
   S.bridgeImported=ls("agd_bridge_imported",[]);
   S.missoes=ls("agd_missoes",[]);S.smeta=ls("agd_smeta",{});S.stomb=ls("agd_stomb",{});
   S.notifOk=safeNotifOk();
@@ -571,7 +573,7 @@ function loadState(){
     localStorage.setItem("__test__","1");localStorage.removeItem("__test__");
   }catch{_usingMemFallback=true;}
 }
-function persist(){try{esperaSync();}catch(_){}ss("agd_t4",S.tasks);ss("agd_loans",S.loans);ss("agd_j4",S.journal);ss("agd_p4",S.princDay);ss("agd_people",S.people);ss("agd_lastreview",S.lastReview);ss("agd_bridge_imported",S.bridgeImported);ss("agd_props",S.propostas||[]);ss("agd_prop_dec",S.propDec||{});ss("agd_prop_freq",S.propFreq||"abrir");ss("agd_prop_last",S.propLast||0);ss("agd_relatorios",S.relatorios||[]);ss("agd_unarq",S.unarq||{});ss("agd_maildec",S.mailDec||{});ss("agd_rellido",S.relLido||{});ss("agd_cmd",S.cmd||null);ss("agd_lastmove",S.lastMove||null);ss("agd_missoes",S.missoes||[]);sTrack();ss("agd_smeta",S.smeta||{});ss("agd_stomb",S.stomb||{});}
+function persist(){try{esperaSync();}catch(_){}ss("agd_t4",S.tasks);ss("agd_loans",S.loans);ss("agd_j4",S.journal);ss("agd_p4",S.princDay);ss("agd_people",S.people);ss("agd_lastreview",S.lastReview);ss("agd_bridge_imported",S.bridgeImported);ss("agd_props",S.propostas||[]);ss("agd_prop_dec",S.propDec||{});ss("agd_prop_freq",S.propFreq||"abrir");ss("agd_prop_last",S.propLast||0);ss("agd_relatorios",S.relatorios||[]);ss("agd_unarq",S.unarq||{});ss("agd_maildec",S.mailDec||{});ss("agd_rellido",S.relLido||{});ss("agd_cmd",S.cmd||null);ss("agd_dados",S.dados||null);ss("agd_lastmove",S.lastMove||null);ss("agd_missoes",S.missoes||[]);sTrack();ss("agd_smeta",S.smeta||{});ss("agd_stomb",S.stomb||{});}
 
 // ─── PONTE COM O APLICATIVO DE PROJETOS (gerenciador-projetos) ─────────────────
 // Mesma origem (GitHub Pages do mesmo usuário) → mesmo localStorage no mesmo
@@ -734,7 +736,7 @@ function agendaDriveSync(manual){
 }
 
 // ─── PROPOSTAS DO CLAUDE (e-mails que pedem ação, lançados por mim no Drive) ───
-const CMD_ARQ="COMANDANTES_ATUAIS.json",REL_ARQ="RELATORIO_EMAILS.json",PROP_ARQ="PROPOSTAS_CLAUDE.json",PROP_DEC="DECISOES_AGENDA.json";const UNARQ_ARQ="DESARQUIVAR_AGENDA.json",UNARQ_OK="DESARQUIVADOS_CLAUDE.json",MDEC_ARQ="DECISOES_EMAILS_AGENDA.json",MDEC_OK="EMAILS_FEITOS_CLAUDE.json";
+const DADOS_ARQ="DADOS_GBM_PARA_AGENDA.json",CMD_ARQ="COMANDANTES_ATUAIS.json",REL_ARQ="RELATORIO_EMAILS.json",PROP_ARQ="PROPOSTAS_CLAUDE.json",PROP_DEC="DECISOES_AGENDA.json";const UNARQ_ARQ="DESARQUIVAR_AGENDA.json",UNARQ_OK="DESARQUIVADOS_CLAUDE.json",MDEC_ARQ="DECISOES_EMAILS_AGENDA.json",MDEC_OK="EMAILS_FEITOS_CLAUDE.json";
 const PROP_FREQS=[["manual","Só manual"],["abrir","Ao abrir a Agenda"],["60","A cada 1 hora (com a Agenda aberta)"],["180","A cada 3 horas (com a Agenda aberta)"]];
 let propOcupado=false,propMsg="";
 function propPendentes(){return (S.propostas||[]).filter(p=>p&&p.id&&!(S.propDec||{})[p.id]);}
@@ -746,7 +748,7 @@ function propostasPull(manual){
   return gdSessao().then(function(s){
     const q=encodeURIComponent("name contains 'PROPOSTAS_CLAUDE' and trashed=false");
     const baixar=nome=>gdApi("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent("name='"+nome+"' and trashed=false")+"&orderBy=modifiedTime%20desc&pageSize=1&fields=files(id)",s.tok).then(r=>r.json()).then(j=>{const f=(j.files||[])[0];return f?gdApi("https://www.googleapis.com/drive/v3/files/"+f.id+"?alt=media",s.tok).then(r=>r.json()):null;});
-    return baixar(REL_ARQ).then(rel=>{if(rel&&Array.isArray(rel.dias)){S.relatorios=rel.dias.slice(0,14);persist();}}).catch(function(){}).then(()=>baixar(CMD_ARQ)).then(c=>{if(c&&Array.isArray(c.unidades)){S.cmd=c;persist();if(S.view==="cmd")renderCmd();}}).catch(function(){}).then(()=>baixar(UNARQ_OK)).then(ok=>{if(ok&&Array.isArray(ok.ids)){ok.ids.forEach(id=>{if(S.unarq[id])S.unarq[id].status="feito";});persist();}}).catch(function(){}).then(()=>baixar(MDEC_OK)).then(ok=>{if(ok&&Array.isArray(ok.ids)){ok.ids.forEach(id=>{if(S.mailDec[id])S.mailDec[id].status="feito";});persist();}}).catch(function(){}).then(()=>
+    return baixar(REL_ARQ).then(rel=>{if(rel&&Array.isArray(rel.dias)){S.relatorios=rel.dias.slice(0,14);persist();}}).catch(function(){}).then(()=>baixar(DADOS_ARQ)).then(d=>{if(d&&Array.isArray(d.municipios)){S.dados=d;persist();if(S.view==="dados")renderDados();}}).catch(function(){}).then(()=>baixar(CMD_ARQ)).then(c=>{if(c&&Array.isArray(c.unidades)){S.cmd=c;persist();if(S.view==="cmd")renderCmd();}}).catch(function(){}).then(()=>baixar(UNARQ_OK)).then(ok=>{if(ok&&Array.isArray(ok.ids)){ok.ids.forEach(id=>{if(S.unarq[id])S.unarq[id].status="feito";});persist();}}).catch(function(){}).then(()=>baixar(MDEC_OK)).then(ok=>{if(ok&&Array.isArray(ok.ids)){ok.ids.forEach(id=>{if(S.mailDec[id])S.mailDec[id].status="feito";});persist();}}).catch(function(){}).then(()=>
     gdApi("https://www.googleapis.com/drive/v3/files?q="+q+"&orderBy=modifiedTime%20desc&pageSize=10&fields=files(id,modifiedTime)",s.tok)).then(r=>r.json()).then(j=>{
       const todos=(j.files||[]);
       if(!todos.length){propMsg="Ainda não há arquivo de propostas no Drive (o Claude ainda não lançou nenhuma).";return;}
@@ -1178,6 +1180,45 @@ function cmdTog(k){_cmdAb[k]=!_cmdAb[k];renderCmd(true);}
 let cmdBusca="";
 function cmdRank(u){u=(u||"").toLowerCase();if(/cmdo|comando-geral|cbmsc/.test(u))return 0;if(/bbm/.test(u))return 1;if(/cia/.test(u))return 2;if(/pelot/.test(u))return 3;if(/gbm/.test(u))return 4;return 5;}
 function cmdBuscar(v){cmdBusca=v||"";renderCmd(true);}
+
+// ─── DADOS DOS GBMs (CNPJ, banco, códigos...) vindos do Drive, só no aparelho ───
+let _dAb={},_dBusca="",_dTodos=false;
+function dadosTog(i){_dAb[i]=!_dAb[i];renderDados();}
+function dadosBusca(v){_dBusca=v;renderDados(true);}
+function dadosCopiar(el){
+  const v=el.dataset.v||"";
+  const ok=()=>{const o=el.innerHTML;el.innerHTML='<span style="color:#16A34A;font-weight:800">✓ copiado</span>';setTimeout(()=>{el.innerHTML=o;},900);};
+  try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(v).then(ok,function(){dadosCopiarAlt(v);ok();});return;}}catch(_){}
+  dadosCopiarAlt(v);ok();
+}
+function dadosCopiarAlt(v){const t=document.createElement("textarea");t.value=v;t.style.position="fixed";t.style.opacity="0";document.body.appendChild(t);t.select();try{document.execCommand("copy");}catch(_){}document.body.removeChild(t);}
+function dadosPdf(){_dTodos=true;renderDados();setTimeout(function(){window.print();_dTodos=false;renderDados();},150);}
+function renderDados(keepFocus){
+  const el=document.getElementById("view-dados");if(!el)return;
+  const D=S.dados;
+  if(!D||!Array.isArray(D.municipios)){el.innerHTML='<div style="padding:18px;text-align:center;font-size:12px;color:#94A3B8;line-height:1.6">Ainda não há dados dos GBMs. Peça ao Claude para gerar o arquivo e toque em ☁️ Sincronizar tudo na aba 📨.</div>';return;}
+  const q=_dBusca.trim().toLowerCase();
+  const sit=x=>{const f=(x||"").toLowerCase();return f==="a preencher"?'<span style="font-size:10px;font-weight:800;color:#B45309;background:#FEF3C7;border-radius:6px;padding:1px 6px;margin-left:6px">a preencher</span>':f==="conferir"?'<span style="font-size:10px;font-weight:800;color:#B45309;background:#FEF3C7;border-radius:6px;padding:1px 6px;margin-left:6px">conferir</span>':"";};
+  const bloco=D.municipios.map((m,i)=>{
+    const secs=(m.secoes||[]).map(sc=>({t:sc.titulo,c:(sc.campos||[]).filter(c=>!q||[m.nome,sc.titulo,c.rotulo,c.valor].join(" ").toLowerCase().indexOf(q)>=0)})).filter(sc=>sc.c.length);
+    if(!secs.length)return"";
+    const aberto=_dTodos||q||_dAb[i];
+    return`<div style="background:#fff;border:1px solid #E2E8F0;border-radius:16px;margin-bottom:10px;overflow:hidden">
+      <div onclick="dadosTog(${i})" style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;cursor:pointer;background:#F8FAFC">
+        <div><div style="font-size:14px;font-weight:800;color:#1E293B">${esc(m.nome||"")}</div><div style="font-size:11px;color:#64748B">${esc(m.gbm||"")}</div></div>
+        <span class="noprint" style="font-size:13px;color:#94A3B8">${aberto?"▲":"▼"}</span></div>
+      ${aberto?secs.map(sc=>`<div style="padding:8px 14px 2px"><div style="font-size:10px;font-weight:800;color:#94A3B8;text-transform:uppercase;letter-spacing:.05em;margin:6px 0 4px">${esc(sc.t||"")}</div>
+        ${sc.c.map(c=>`<div data-v="${esc(c.valor||"").replace(/"/g,"&quot;")}" onclick="dadosCopiar(this)" style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #F1F5F9;cursor:pointer;font-size:12.5px"><span style="color:#64748B;flex:0 0 38%">${esc(c.rotulo||"")}</span><span style="color:#1E293B;font-weight:600;text-align:right;flex:1;word-break:break-word">${esc(c.valor||"—")}${sit(c.situacao)}</span></div>`).join("")}</div>`).join(""):""}
+      <div style="height:6px"></div></div>`;
+  }).join("");
+  el.innerHTML=`<style>@media print{body *{visibility:hidden}#view-dados,#view-dados *{visibility:visible}#view-dados{position:absolute;left:0;top:0;width:100%;display:block!important}.noprint{display:none!important}}</style>
+    <div class="noprint" style="display:flex;gap:8px;margin-bottom:10px"><input id="dados-q" value="${esc(_dBusca)}" oninput="dadosBusca(this.value)" placeholder="Buscar: CNPJ, banco, código..." style="flex:1;padding:10px 12px;border:1px solid #E2E8F0;border-radius:12px;font-size:13px">
+    <button onclick="dadosPdf()" style="padding:0 12px;border-radius:12px;border:1px solid #E2E8F0;background:#fff;font-size:12px;font-weight:800;color:#1E293B">📄 PDF</button></div>
+    <div class="noprint" style="font-size:11px;color:#94A3B8;margin-bottom:10px">Toque em um dado para copiar. ${D.atualizadoEm?"Atualizado em "+fmtBR(String(D.atualizadoEm).slice(0,10))+".":""}</div>
+    ${bloco||'<div style="padding:18px;text-align:center;font-size:12px;color:#94A3B8">Nada encontrado.</div>'}
+    ${D.observacao?`<div style="font-size:11px;color:#94A3B8;line-height:1.5;margin-top:8px">${esc(D.observacao)}</div>`:""}`;
+  if(keepFocus){const i=document.getElementById("dados-q");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}}
+}
 function renderCmd(keepFocus){
   const el=document.getElementById("view-cmd");if(!el)return;
   const D=S.cmd;
@@ -1551,7 +1592,7 @@ function updateTabs(){
 function updateNavTitle(){
   const t={espera:'Pendências dos outros',day:`${S.day} de ${MONTHS[S.month]}`,month:`${MONTHS[S.month]} ${S.year}`,annual:String(S.year),week:()=>{const w=getWeekDates(S.weekOffset);return`${w[0].getDate()} – ${w[6].getDate()} ${MONTHS[w[6].getMonth()]}`;},matriz:"Matriz de Eisenhower",review:"🔍 Revisão",props:"📨 Propostas",cmd:"🚩 Comandantes",network:"👥 Network",loans:"📦 Empréstimos",backup:"💾 Backup"};
   const v=t[S.view];document.getElementById("nav-title").textContent=typeof v==="function"?v():(v||"");
-  const noNav=S.view==='espera'||S.view==='matriz'||S.view==='loans'||S.view==='backup'||S.view==='network'||S.view==='review'||S.view==='props'||S.view==='cmd';
+  const noNav=S.view==='espera'||S.view==='matriz'||S.view==='loans'||S.view==='backup'||S.view==='network'||S.view==='review'||S.view==='props'||S.view==='cmd'||S.view==='dados';
   document.querySelectorAll('.nav-row .nav-btn[onclick*="navPrev"],.nav-row .nav-btn[onclick*="navNext"]').forEach(b=>b.style.visibility=noNav?'hidden':'visible');
 }
 
@@ -2352,7 +2393,7 @@ function setView(v){
   S.view=v;
   if(v!=='matriz')S.weekOffset=0;
   // Show/hide special full-page views
-  const isSpecial=v==='espera'||v==='loans'||v==='backup'||v==='review'||v==='props'||v==='cmd';
+  const isSpecial=v==='espera'||v==='loans'||v==='backup'||v==='review'||v==='props'||v==='cmd'||v==='dados';
   document.getElementById('content').style.display=isSpecial?'none':'block';
   document.getElementById('view-loans').style.display=v==='loans'?'block':'none';
   document.getElementById('view-espera').style.display=v==='espera'?'block':'none';
@@ -2360,6 +2401,7 @@ function setView(v){
   document.getElementById('view-review').style.display=v==='review'?'block':'none';
   document.getElementById('view-props').style.display=v==='props'?'block':'none';
   document.getElementById('view-cmd').style.display=v==='cmd'?'block':'none';
+  document.getElementById('view-dados').style.display=v==='dados'?'block':'none';
   document.getElementById('fab').style.display=isSpecial?'none':(v==='day'?'none':'flex');
   document.getElementById('fab-mini').style.display=isSpecial?'none':'flex';
   updateTabs();
@@ -2370,6 +2412,7 @@ function setView(v){
   if(v==='review'){renderReview();return;}
   if(v==='props'){renderProps();return;}
   if(v==='cmd'){renderCmd();return;}
+  if(v==='dados'){renderDados();return;}
   render();
 }
 
