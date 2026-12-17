@@ -288,7 +288,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.27.0</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.28.0</div>
     <div class="tabs">
       <button class="tab active" data-view="cal" id="tab-cal" onclick="calMenu(event)">Hoje ▾</button>
       <button class="tab" data-view="matriz" onclick="setView('matriz')">Matriz<span id="matriz-badge"></span></button>
@@ -1379,7 +1379,7 @@ function uiOrdem(a,b){
 }
 function uiMover(id,dir){
   const ds=selDS();
-  const arr=tasksForDate(ds).filter(t=>effPrio(t).id==="ui").sort(uiOrdem);
+  const arr=tasksForDate(ds).filter(t=>effPrio(t).id==="ui"&&!t.done).sort(uiOrdem);
   const i=arr.findIndex(t=>t.id===id),j=i+dir;
   if(i<0||j<0||j>=arr.length)return;
   const tmp=arr[i];arr[i]=arr[j];arr[j]=tmp;
@@ -1967,9 +1967,10 @@ function renderDay(){
   </div>`:"";
 
   // ── ABC Block (compacto — ordem de execução, não compete com a Matriz) ──
-  const abcTop=uiTasks.slice(0,3);
+  const uiAbertas=uiTasks.filter(t=>!t.done),uiFeitas=uiTasks.filter(t=>t.done);
+  const abcTop=uiAbertas.slice(0,3);
   const abcStrip=`<div style="margin:14px 16px 0;background:#fff;border:1px solid #E2E8F0;border-radius:16px;padding:10px 12px">
-    <div style="font-size:10px;font-weight:800;color:#94A3B8;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Ordem de execução ${uiCount>=3?`· ${uiCount} U+I`:""}</div>
+    <div style="font-size:10px;font-weight:800;color:#94A3B8;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Ordem de execução ${uiCount>3?`· +${uiCount-3} na fila`:""}${uiFeitas.length?` · ✓ ${uiFeitas.length} feita${uiFeitas.length>1?"s":""}`:""}</div>
     <div style="display:flex;flex-direction:column;gap:6px">
       ${LETTERS.slice(0,3).map((letter,i)=>{
         const t=abcTop[i];
@@ -1978,7 +1979,7 @@ function renderDay(){
             <span style="width:20px;height:20px;border-radius:6px;background:${t.done?"#94A3B8":"#EF4444"};color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0">${letter}</span>
             <span style="flex:1;min-width:0;font-size:12.5px;font-weight:600;color:${t.done?"#94A3B8":"#1E293B"};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${t.done?"text-decoration:line-through":""}">${esc(t.title)}</span>
             <button onclick="event.stopPropagation();uiMover(${t.id},-1)" ${i===0?"disabled":""} style="flex:none;width:28px;height:28px;border-radius:8px;border:1px solid #E2E8F0;background:#fff;font-size:12px;color:${i===0?"#E2E8F0":"#64748B"}">▲</button>
-            <button onclick="event.stopPropagation();uiMover(${t.id},1)" ${i>=uiTasks.length-1?"disabled":""} style="flex:none;width:28px;height:28px;border-radius:8px;border:1px solid #E2E8F0;background:#fff;font-size:12px;color:${i>=uiTasks.length-1?"#E2E8F0":"#64748B"}">▼</button>
+            <button onclick="event.stopPropagation();uiMover(${t.id},1)" ${i>=uiAbertas.length-1?"disabled":""} style="flex:none;width:28px;height:28px;border-radius:8px;border:1px solid #E2E8F0;background:#fff;font-size:12px;color:${i>=uiAbertas.length-1?"#E2E8F0":"#64748B"}">▼</button>
           </div>`;
         }
         return`<div onclick="openTaskModalUI('${ds}')" style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;border:1.5px dashed #E2E8F0;cursor:pointer">
