@@ -288,7 +288,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.30.0</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.31.0</div>
     <div class="tabs">
       <button class="tab active" data-view="cal" id="tab-cal" onclick="calMenu(event)">Hoje ▾</button>
       <button class="tab" data-view="matriz" onclick="setView('matriz')">Matriz<span id="matriz-badge"></span></button>
@@ -565,7 +565,7 @@ function loadState(){
   S.loans=ls("agd_loans",[]);
   S.people=ls("agd_people",[]);
   S.lastReview=ls("agd_lastreview",null);
-  S.propostas=ls("agd_props",[]);S.propDec=ls("agd_prop_dec",{});S.propFreq=ls("agd_prop_freq","abrir");S.propLast=ls("agd_prop_last",0);S.relatorios=ls("agd_relatorios",[]);S.unarq=ls("agd_unarq",{});S.mailDec=ls("agd_maildec",{});S.relLido=ls("agd_rellido",{});S.cmd=ls("agd_cmd",null);S.dados=ls("agd_dados",null);S.lastMove=ls("agd_lastmove",null);
+  S.propostas=ls("agd_props",[]);S.propDec=ls("agd_prop_dec",{});S.propFreq=ls("agd_prop_freq","abrir");S.propLast=ls("agd_prop_last",0);S.relatorios=ls("agd_relatorios",[]);S.unarq=ls("agd_unarq",{});S.mailDec=ls("agd_maildec",{});S.relLido=ls("agd_rellido",{});S.cmd=ls("agd_cmd",null);S.dados=ls("agd_dados",null);S.dadosPend=ls("agd_dados_pend",false);S.lastMove=ls("agd_lastmove",null);
   S.bridgeImported=ls("agd_bridge_imported",[]);
   S.missoes=ls("agd_missoes",[]);S.smeta=ls("agd_smeta",{});S.stomb=ls("agd_stomb",{});
   S.notifOk=safeNotifOk();
@@ -748,7 +748,7 @@ function propostasPull(manual){
   return gdSessao().then(function(s){
     const q=encodeURIComponent("name contains 'PROPOSTAS_CLAUDE' and trashed=false");
     const baixar=nome=>gdApi("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent("name='"+nome+"' and trashed=false")+"&orderBy=modifiedTime%20desc&pageSize=1&fields=files(id)",s.tok).then(r=>r.json()).then(j=>{const f=(j.files||[])[0];return f?gdApi("https://www.googleapis.com/drive/v3/files/"+f.id+"?alt=media",s.tok).then(r=>r.json()):null;});
-    return baixar(REL_ARQ).then(rel=>{if(rel&&Array.isArray(rel.dias)){S.relatorios=rel.dias.slice(0,14);persist();}}).catch(function(){}).then(()=>baixar(DADOS_ARQ)).then(d=>{if(d&&Array.isArray(d.municipios)){S.dados=d;persist();if(S.view==="dados")renderDados();}}).catch(function(){}).then(()=>baixar(CMD_ARQ)).then(c=>{if(c&&Array.isArray(c.unidades)){S.cmd=c;persist();if(S.view==="cmd")renderCmd();}}).catch(function(){}).then(()=>baixar(UNARQ_OK)).then(ok=>{if(ok&&Array.isArray(ok.ids)){ok.ids.forEach(id=>{if(S.unarq[id])S.unarq[id].status="feito";});persist();}}).catch(function(){}).then(()=>baixar(MDEC_OK)).then(ok=>{if(ok&&Array.isArray(ok.ids)){ok.ids.forEach(id=>{if(S.mailDec[id])S.mailDec[id].status="feito";});persist();}}).catch(function(){}).then(()=>
+    return baixar(REL_ARQ).then(rel=>{if(rel&&Array.isArray(rel.dias)){S.relatorios=rel.dias.slice(0,14);persist();}}).catch(function(){}).then(()=>baixar(DADOS_ARQ)).then(d=>{if(d&&Array.isArray(d.municipios)){const loc=S.dados&&S.dados.atualizadoEm||"";if(!(S.dadosPend&&loc>(d.atualizadoEm||""))){S.dados=d;S.dadosPend=false;ss("agd_dados_pend",false);persist();if(S.view==="dados")renderDados();}}}).catch(function(){}).then(()=>baixar(CMD_ARQ)).then(c=>{if(c&&Array.isArray(c.unidades)){S.cmd=c;persist();if(S.view==="cmd")renderCmd();}}).catch(function(){}).then(()=>baixar(UNARQ_OK)).then(ok=>{if(ok&&Array.isArray(ok.ids)){ok.ids.forEach(id=>{if(S.unarq[id])S.unarq[id].status="feito";});persist();}}).catch(function(){}).then(()=>baixar(MDEC_OK)).then(ok=>{if(ok&&Array.isArray(ok.ids)){ok.ids.forEach(id=>{if(S.mailDec[id])S.mailDec[id].status="feito";});persist();}}).catch(function(){}).then(()=>
     gdApi("https://www.googleapis.com/drive/v3/files?q="+q+"&orderBy=modifiedTime%20desc&pageSize=10&fields=files(id,modifiedTime)",s.tok)).then(r=>r.json()).then(j=>{
       const todos=(j.files||[]);
       if(!todos.length){propMsg="Ainda não há arquivo de propostas no Drive (o Claude ainda não lançou nenhuma).";return;}
@@ -857,7 +857,7 @@ function syncTudo(){
   if(propOcupado||gdOcupado)return;
   propMsg="☁️ Sincronizando…";if(S.view==="props")renderProps();
   return propostasPull(true).then(function(){return agendaDriveSync(false);}).then(function(){
-    return gdSessao().then(function(s){return gdGravar(s.tok,s.pasta,SNAP_ARQ,agendaSnapshot());}).then(function(){return sincAparelhos();}).then(function(r){
+    return gdSessao().then(function(s){return gdGravar(s.tok,s.pasta,SNAP_ARQ,agendaSnapshot());}).then(function(){return S.dadosPend?gdSessao().then(dadosGravarDrive).then(function(){S.dadosPend=false;ss("agd_dados_pend",false);}):null;}).then(function(){return sincAparelhos();}).then(function(r){
       propMsg="☁️ Tudo sincronizado · "+new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+" · "+(r.recebidos||r.apagados?r.recebidos+" item(ns) recebido(s) de outro aparelho"+(r.apagados?", "+r.apagados+" removido(s)":""):"nada novo de outros aparelhos")+" · o Claude já enxerga sua Agenda";
     });
   }).catch(function(e){propMsg="⚠️ Não sincronizou ("+e.message+"). A Agenda segue funcionando offline.";}).then(function(){if(S.view==="props")renderProps();});
@@ -1181,10 +1181,11 @@ let cmdBusca="";
 function cmdRank(u){u=(u||"").toLowerCase();if(/cmdo|comando-geral|cbmsc/.test(u))return 0;if(/bbm/.test(u))return 1;if(/cia/.test(u))return 2;if(/pelot/.test(u))return 3;if(/gbm/.test(u))return 4;return 5;}
 function cmdBuscar(v){cmdBusca=v||"";renderCmd(true);}
 
-// ─── DADOS DOS GBMs (CNPJ, banco, códigos...) vindos do Drive, só no aparelho ───
-let _dAb={},_dBusca="",_dTodos=false;
+// ─── DADOS DOS GBMs (CNPJ, banco, códigos...) vindos do Drive; editáveis aqui e devolvidos ao Drive ───
+let _dAb={},_dBusca="",_dTodos=false,_dEd=false,_dMsg="";
 function dadosTog(i){_dAb[i]=!_dAb[i];renderDados();}
 function dadosBusca(v){_dBusca=v;renderDados(true);}
+function dadosEdTog(){_dEd=!_dEd;renderDados();}
 function dadosCopiar(el){
   const v=el.dataset.v||"";
   const ok=()=>{const o=el.innerHTML;el.innerHTML='<span style="color:#16A34A;font-weight:800">✓ copiado</span>';setTimeout(()=>{el.innerHTML=o;},900);};
@@ -1193,28 +1194,64 @@ function dadosCopiar(el){
 }
 function dadosCopiarAlt(v){const t=document.createElement("textarea");t.value=v;t.style.position="fixed";t.style.opacity="0";document.body.appendChild(t);t.select();try{document.execCommand("copy");}catch(_){}document.body.removeChild(t);}
 function dadosPdf(){_dTodos=true;renderDados();setTimeout(function(){window.print();_dTodos=false;renderDados();},150);}
+function dadosMarcar(){S.dados.atualizadoEm=new Date().toISOString();S.dadosPend=true;ss("agd_dados_pend",true);persist();_dMsg="✏️ Alterado neste aparelho. Toque em ☁️ Salvar no Drive (ou em Sincronizar tudo).";}
+function dadosSet(i,j,k,campo,val){
+  const c=(((S.dados.municipios[i]||{}).secoes||[])[j]||{}).campos;if(!c||!c[k])return;
+  c[k][campo]=val;
+  if(campo==="valor"&&val.trim()&&c[k].situacao==="a preencher")c[k].situacao="";
+  dadosMarcar();renderDados();
+}
+function dadosNovo(i,j){
+  const sc=(S.dados.municipios[i]||{}).secoes[j];if(!sc)return;
+  sc.campos.push({rotulo:"Novo dado",valor:"",situacao:"a preencher"});dadosMarcar();renderDados();
+}
+function dadosDel(i,j,k){
+  const sc=(S.dados.municipios[i]||{}).secoes[j];if(!sc||!sc.campos[k])return;
+  if(!confirm("Apagar \""+sc.campos[k].rotulo+"\"?"))return;
+  sc.campos.splice(k,1);dadosMarcar();renderDados();
+}
+function dadosGravarDrive(s){
+  const corpo=JSON.stringify(S.dados);
+  const q=encodeURIComponent("name='"+DADOS_ARQ+"' and trashed=false");
+  return gdApi("https://www.googleapis.com/drive/v3/files?q="+q+"&orderBy=modifiedTime%20desc&pageSize=1&fields=files(id)",s.tok).then(r=>r.json()).then(function(j){
+    const f=(j.files||[])[0];
+    if(f)return gdApi("https://www.googleapis.com/upload/drive/v3/files/"+f.id+"?uploadType=media",s.tok,{method:"PATCH",headers:{"Content-Type":"application/json"},body:corpo});
+    return gdGravar(s.tok,s.pasta,DADOS_ARQ,S.dados);
+  });
+}
+function dadosEnviar(){
+  if(!S.dados||!S.dadosPend){_dMsg="Nada para enviar.";renderDados();return Promise.resolve();}
+  _dMsg="☁️ Salvando no Drive…";renderDados();
+  return gdSessao().then(dadosGravarDrive).then(function(){S.dadosPend=false;ss("agd_dados_pend",false);_dMsg="☁️ Salvo no Drive · "+new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});}).catch(function(e){_dMsg="⚠️ Não salvou no Drive ("+e.message+"). As alterações continuam neste aparelho.";}).then(function(){if(S.view==="dados")renderDados();});
+}
 function renderDados(keepFocus){
   const el=document.getElementById("view-dados");if(!el)return;
   const D=S.dados;
   if(!D||!Array.isArray(D.municipios)){el.innerHTML='<div style="padding:18px;text-align:center;font-size:12px;color:#94A3B8;line-height:1.6">Ainda não há dados dos GBMs. Peça ao Claude para gerar o arquivo e toque em ☁️ Sincronizar tudo na aba 📨.</div>';return;}
-  const q=_dBusca.trim().toLowerCase();
+  const q=_dEd?"":_dBusca.trim().toLowerCase();
   const sit=x=>{const f=(x||"").toLowerCase();return f==="a preencher"?'<span style="font-size:10px;font-weight:800;color:#B45309;background:#FEF3C7;border-radius:6px;padding:1px 6px;margin-left:6px">a preencher</span>':f==="conferir"?'<span style="font-size:10px;font-weight:800;color:#B45309;background:#FEF3C7;border-radius:6px;padding:1px 6px;margin-left:6px">conferir</span>':"";};
+  const inp='width:100%;box-sizing:border-box;padding:7px 8px;border:1px solid #CBD5E1;border-radius:8px;font-size:12.5px;font-family:inherit';
   const bloco=D.municipios.map((m,i)=>{
-    const secs=(m.secoes||[]).map(sc=>({t:sc.titulo,c:(sc.campos||[]).filter(c=>!q||[m.nome,sc.titulo,c.rotulo,c.valor].join(" ").toLowerCase().indexOf(q)>=0)})).filter(sc=>sc.c.length);
+    const secs=(m.secoes||[]).map((sc,j)=>({t:sc.titulo,j:j,c:(sc.campos||[]).map((c,k)=>({c:c,k:k})).filter(x=>!q||[m.nome,sc.titulo,x.c.rotulo,x.c.valor].join(" ").toLowerCase().indexOf(q)>=0)})).filter(sc=>sc.c.length||_dEd);
     if(!secs.length)return"";
-    const aberto=_dTodos||q||_dAb[i];
+    const aberto=_dTodos||q||_dEd||_dAb[i];
     return`<div style="background:#fff;border:1px solid #E2E8F0;border-radius:16px;margin-bottom:10px;overflow:hidden">
       <div onclick="dadosTog(${i})" style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;cursor:pointer;background:#F8FAFC">
         <div><div style="font-size:14px;font-weight:800;color:#1E293B">${esc(m.nome||"")}</div><div style="font-size:11px;color:#64748B">${esc(m.gbm||"")}</div></div>
         <span class="noprint" style="font-size:13px;color:#94A3B8">${aberto?"▲":"▼"}</span></div>
       ${aberto?secs.map(sc=>`<div style="padding:8px 14px 2px"><div style="font-size:10px;font-weight:800;color:#94A3B8;text-transform:uppercase;letter-spacing:.05em;margin:6px 0 4px">${esc(sc.t||"")}</div>
-        ${sc.c.map(c=>`<div data-v="${esc(c.valor||"").replace(/"/g,"&quot;")}" onclick="dadosCopiar(this)" style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #F1F5F9;cursor:pointer;font-size:12.5px"><span style="color:#64748B;flex:0 0 38%">${esc(c.rotulo||"")}</span><span style="color:#1E293B;font-weight:600;text-align:right;flex:1;word-break:break-word">${esc(c.valor||"—")}${sit(c.situacao)}</span></div>`).join("")}</div>`).join(""):""}
+        ${sc.c.map(x=>{const c=x.c,k=x.k;
+          if(_dEd)return`<div style="padding:7px 0;border-bottom:1px solid #F1F5F9"><div style="display:flex;gap:6px;margin-bottom:5px"><input value="${esc(c.rotulo||"").replace(/"/g,"&quot;")}" onchange="dadosSet(${i},${sc.j},${k},'rotulo',this.value)" style="${inp};font-weight:700;color:#64748B"><button onclick="dadosDel(${i},${sc.j},${k})" style="flex:none;width:34px;border:1px solid #FECACA;background:#FEF2F2;color:#DC2626;border-radius:8px;font-size:13px">✕</button></div>
+            <div style="display:flex;gap:6px"><input value="${esc(c.valor||"").replace(/"/g,"&quot;")}" onchange="dadosSet(${i},${sc.j},${k},'valor',this.value)" placeholder="valor" style="${inp};flex:1"><select onchange="dadosSet(${i},${sc.j},${k},'situacao',this.value)" style="flex:none;padding:6px;border:1px solid #CBD5E1;border-radius:8px;font-size:11.5px;background:#fff"><option value="" ${!c.situacao?"selected":""}>ok</option><option value="conferir" ${c.situacao==="conferir"?"selected":""}>conferir</option><option value="a preencher" ${c.situacao==="a preencher"?"selected":""}>a preencher</option></select></div></div>`;
+          return`<div data-v="${esc(c.valor||"").replace(/"/g,"&quot;")}" onclick="dadosCopiar(this)" style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #F1F5F9;cursor:pointer;font-size:12.5px"><span style="color:#64748B;flex:0 0 38%">${esc(c.rotulo||"")}</span><span style="color:#1E293B;font-weight:600;text-align:right;flex:1;word-break:break-word">${esc(c.valor||"—")}${sit(c.situacao)}</span></div>`;}).join("")}
+        ${_dEd?`<button onclick="dadosNovo(${i},${sc.j})" style="margin:8px 0 4px;padding:7px 10px;border-radius:8px;border:1px dashed #94A3B8;background:#fff;color:#64748B;font-size:12px;font-weight:700">+ Novo dado</button>`:""}</div>`).join(""):""}
       <div style="height:6px"></div></div>`;
   }).join("");
   el.innerHTML=`<style>@media print{body *{visibility:hidden}#view-dados,#view-dados *{visibility:visible}#view-dados{position:absolute;left:0;top:0;width:100%;display:block!important}.noprint{display:none!important}}</style>
-    <div class="noprint" style="display:flex;gap:8px;margin-bottom:10px"><input id="dados-q" value="${esc(_dBusca)}" oninput="dadosBusca(this.value)" placeholder="Buscar: CNPJ, banco, código..." style="flex:1;padding:10px 12px;border:1px solid #E2E8F0;border-radius:12px;font-size:13px">
+    <div class="noprint" style="display:flex;gap:8px;margin-bottom:10px">${_dEd?'<div style="flex:1;font-size:12px;font-weight:700;color:#B45309;align-self:center">✏️ Modo edição</div>':`<input id="dados-q" value="${esc(_dBusca)}" oninput="dadosBusca(this.value)" placeholder="Buscar: CNPJ, banco, código..." style="flex:1;padding:10px 12px;border:1px solid #E2E8F0;border-radius:12px;font-size:13px">`}
+    <button onclick="dadosEdTog()" style="padding:0 12px;border-radius:12px;border:1px solid ${_dEd?"#16A34A":"#E2E8F0"};background:${_dEd?"#F0FDF4":"#fff"};font-size:12px;font-weight:800;color:${_dEd?"#16A34A":"#1E293B"}">${_dEd?"✓ Pronto":"✏️ Editar"}</button>
     <button onclick="dadosPdf()" style="padding:0 12px;border-radius:12px;border:1px solid #E2E8F0;background:#fff;font-size:12px;font-weight:800;color:#1E293B">📄 PDF</button></div>
-    <div class="noprint" style="font-size:11px;color:#94A3B8;margin-bottom:10px">Toque em um dado para copiar. ${D.atualizadoEm?"Atualizado em "+fmtBR(String(D.atualizadoEm).slice(0,10))+".":""}</div>
+    <div class="noprint" style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><div style="flex:1;font-size:11px;color:#94A3B8;line-height:1.4">${_dMsg||("Toque em um dado para copiar. "+(D.atualizadoEm?"Atualizado em "+fmtBR(String(D.atualizadoEm).slice(0,10))+".":""))}</div>${S.dadosPend?'<button onclick="dadosEnviar()" style="flex:none;padding:7px 10px;border-radius:10px;border:none;background:#2563EB;color:#fff;font-size:12px;font-weight:800">☁️ Salvar no Drive</button>':""}</div>
     ${bloco||'<div style="padding:18px;text-align:center;font-size:12px;color:#94A3B8">Nada encontrado.</div>'}
     ${D.observacao?`<div style="font-size:11px;color:#94A3B8;line-height:1.5;margin-top:8px">${esc(D.observacao)}</div>`:""}`;
   if(keepFocus){const i=document.getElementById("dados-q");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}}
