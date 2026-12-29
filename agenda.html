@@ -288,7 +288,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.32.0</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.33.0</div>
     <div class="tabs">
       <button class="tab active" data-view="cal" id="tab-cal" onclick="calMenu(event)">Hoje ▾</button>
       <button class="tab" data-view="matriz" onclick="setView('matriz')">Matriz<span id="matriz-badge"></span></button>
@@ -1066,7 +1066,7 @@ function relHtml(){
     const ti=(m.cidade?esc(m.cidade)+(m.tipo?" · "+esc(m.tipo):""):esc(m.assunto||m.id));
     const sub=m.cidade?esc(m.assunto||""):"";
     const dt=m.evento?`<span style="background:#EEF2FF;color:#3730A3;border-radius:7px;padding:1px 6px;font-size:10.5px;font-weight:800;margin-left:6px">${fd(m.evento)}</span>`:"";
-    return`<div style="padding:8px 0;border-top:1px solid #F1F5F9;font-size:12px;color:#334155"><div style="display:flex;align-items:flex-start;gap:8px"><div style="flex:1;min-width:0;line-height:1.4"><b>${ti}</b>${dt}${m.arquivado?' <span style="color:#94A3B8;font-size:10.5px">📥 arquivado</span>':""}${sub?`<div style="color:#64748B;font-size:11px">${sub}</div>`:""}${m.resumo?`<div style="color:#334155;font-size:12px;line-height:1.5;margin-top:3px;background:#F8FAFC;border-radius:8px;padding:6px 8px">${esc(m.resumo)}</div>`:""}${m.tarefa?`<div style="color:#1E293B;font-size:11.5px;margin-top:2px">👉 ${esc(m.tarefa)}${m.prazo?" · prazo "+fd(m.prazo):""}</div>`:""}</div><a href="https://mail.google.com/mail/u/0/#all/${encodeURIComponent(m.id)}" target="_blank" rel="noopener" style="flex-shrink:0;font-size:11px;font-weight:700;color:#2B6CB0">Abrir</a></div>${est}</div>`;};
+    return`<div style="padding:8px 0;border-top:1px solid #F1F5F9;font-size:12px;color:#334155"><div style="display:flex;align-items:flex-start;gap:8px"><div style="flex:1;min-width:0;line-height:1.4"><b>${ti}</b>${dt}${m.arquivado?' <span style="color:#94A3B8;font-size:10.5px">📥 arquivado</span>':""}${sub?`<div style="color:#64748B;font-size:11px">${sub}</div>`:""}${m.resumo?`<div style="color:#334155;font-size:12px;line-height:1.5;margin-top:3px;white-space:pre-line;background:#F8FAFC;border-radius:8px;padding:6px 8px">${esc(m.resumo)}</div>`:""}${m.tarefa?`<div style="color:#1E293B;font-size:11.5px;margin-top:2px">👉 ${esc(m.tarefa)}${m.prazo?" · prazo "+fd(m.prazo):""}</div>`:""}</div><a href="https://mail.google.com/mail/u/0/#all/${encodeURIComponent(m.id)}" target="_blank" rel="noopener" style="flex-shrink:0;font-size:11px;font-weight:700;color:#2B6CB0">Abrir</a></div>${est}</div>`;};
   const bloco=(b,data)=>{
     const pend=b.emails.filter(m=>!(S.mailDec||{})[m.id]);if(!pend.length&&!(b.cmts&&b.cmts.length))return"";
     const acao=b.nome==="Precisam de ação";
