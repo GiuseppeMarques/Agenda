@@ -37,15 +37,10 @@
 })();
 </script>
 <script>
-// Sem service worker próprio — o controle-financeiro.html (confirmado instalando
-// corretamente) não usa nenhum, e o app já funciona 100% offline via localStorage,
-// sem depender de cache de rede. Se um SW de uma tentativa anterior ainda estiver
-// grudado nesta origem, desregistra ele sozinho (evita depender do usuário limpar
-// dados do site manualmente).
+// Guarda a Agenda para abrir sem internet. Só mexe nela mesma: antes, este trecho
+// desligava o modo offline de TODOS os apps do mesmo endereço (Vistoria, Rastro etc.).
 if('serviceWorker' in navigator){
-  navigator.serviceWorker.getRegistrations().then(function(regs){
-    regs.forEach(function(r){ r.unregister(); });
-  }).catch(function(){});
+  navigator.serviceWorker.register('sw-agenda.js',{scope:location.pathname}).catch(function(){});
 }
 </script>
 <style>
@@ -288,7 +283,7 @@ textarea{resize:none;}
 <body>
 <div id="app">
   <div id="topbar">
-    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.33.0</div>
+    <div style="text-align:right;padding:3px 14px 0;font-size:9.5px;font-weight:700;color:#94A3B8;letter-spacing:.04em">AGENDA v2.33.1</div>
     <div class="tabs">
       <button class="tab active" data-view="cal" id="tab-cal" onclick="calMenu(event)">Hoje ▾</button>
       <button class="tab" data-view="matriz" onclick="setView('matriz')">Matriz<span id="matriz-badge"></span></button>
